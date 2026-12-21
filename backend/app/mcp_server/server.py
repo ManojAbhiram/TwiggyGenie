@@ -26,12 +26,33 @@ descriptions = {
     "cancel_order": "Cancel an owned order before preparation, after explicit user consent.",
 }
 
+
+def result_schema(model):
+    """Describe both outcomes for clients that validate structuredContent even on isError."""
+    schema = model.model_json_schema()
+    required = schema.pop("required")
+    schema["oneOf"] = [
+        {"title": "Success", "required": required},
+        {
+            "title": "Rejected request",
+            "required": ["code", "message", "details", "status_code"],
+            "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "details": {"type": "object"},
+                "status_code": {"type": "integer", "minimum": 400, "maximum": 599},
+            },
+        },
+    ]
+    return schema
+
+
 tools = [
     types.Tool(
         name=k,
         description=descriptions[k],
         inputSchema=v.model_json_schema(),
-        outputSchema=OUTPUTS[k].model_json_schema(),
+        outputSchema=result_schema(OUTPUTS[k]),
     )
     for k, v in INPUTS.items()
 ]

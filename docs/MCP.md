@@ -39,6 +39,17 @@ For a raw HTTP client, send JSON-RPC 2.0 POSTs to `/mcp` with `Content-Type: app
 
 Read `result.structuredContent`. A JSON text representation is also present. `GET /api/mcp/tools` exposes the same input and output JSON schemas for inspection. `/mcp` requires authorization even for discovery.
 
+## Test with the official Inspector
+
+Start a disposable instance of the app on loopback, using a separate database. From the repository root with the Python environment active, run the commands below. Replace port 8096 if needed. The [Inspector CLI](https://github.com/modelcontextprotocol/inspector) and its Node runtime install under the ignored `.local` directory.
+
+```sh
+npm install --prefix .local/inspector --no-audit --no-fund --save-exact node@24.24.0 @modelcontextprotocol/inspector@2.20.0
+python backend/tests/inspector.py --base-url http://127.0.0.1:8096
+```
+
+The script issues a fresh test token, keeps it in a temporary configuration and runs all eight tools. It checks allergy rejection, an invented confirmation, a ₹343 preview, scripted approval, tracking, cancellation and a stale replay. Clients should inspect `isError` first. The advertised output schema accepts both the success payload and a structured rejection containing `code`, `message`, `details` and `status_code`.
+
 ## Tools
 
 | Tool | Typical arguments | Result or next step |

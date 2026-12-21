@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import httpx
 import httpx2
+import jsonschema
 import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
@@ -179,6 +180,13 @@ def test_mcp_http_versions(origin, version):
         assert rpc(2, "tools/list")["tools"] == schema
         menu = rpc(3, "tools/call", name="get_menu", arguments={"restaurant_id": "R001"})
         assert len(menu["structuredContent"]["dishes"]) == 25
+        output = next(t["outputSchema"] for t in schema if t["name"] == "get_menu")
+        jsonschema.validate(menu["structuredContent"], output)
+        rejected = rpc(4, "tools/call", name="get_menu", arguments={"restaurant_id": "R999"})
+        assert rejected["isError"] and rejected["structuredContent"]["code"] == "RESTAURANT_NOT_FOUND"
+        jsonschema.validate(rejected["structuredContent"], output)
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate({"message": "Missing required fields"}, output)
 
 
 async def test_mcp_linked_and_replay(origin):
