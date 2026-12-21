@@ -327,3 +327,208 @@ async def test_unavailable_dish_or_unknown_exclusion(account):
     ):
         await ask(text)
         assert not state.get("lines")
+
+
+def reply(events):
+    return "".join(event["text"] for event in events if event["type"] == "TextDelta")
+
+
+async def purchase(state, ask, item):
+    events = await ask(f"order {item}")
+    assert events[-1]["outcome"] == "preview"
+    events = await ask("yes", decision_id=state["preview"]["decision_id"])
+    return next(e["order"] for e in events if e["type"] == "OrderUpdated")
+
+
+@pytest.mark.parametrize("source", ["paneer", "D0458", "pizza", "nonexistent soup"])
+async def test_mismatched_swap_does_not_replace_the_only_line(account, source):
+    state, ask = account()
+    await ask("order D0001")
+    previous = state["preview"]["decision_id"]
+    events = await ask(f"swap the {source} for something less spicy")
+    assert events[-1]["outcome"] == "clarify" and "dish ID" in reply(events)
+    assert state["lines"] == {"D0001": 1} and not state.get("preview")
+    assert not any(e.get("name") == "add_to_cart" for e in events)
+    await ask("yes", decision_id=previous)
+    assert not state.get("orders")
+
+
+async def test_swap_requires_a_single_source_and_a_known_target(account):
+    state, ask = account()
+    await ask("order D0458")
+    await ask("order D0462")
+    for text in (
+        "swap the paneer for something less spicy",
+        "swap it for noodles",
+        "replace D0458 with mystery food",
+        "swap D0458 for noodles or rice",
+        "swap D0458 for D0451 and D0456",
+        "swap D0458 for D0451 from R001",
+    ):
+        assert (await ask(text))[-1]["outcome"] == "clarify"
+        assert state["lines"] == {"D0458": 1, "D0462": 1}
+    assert (await ask("swap D0458 for D0451"))[-1]["outcome"] == "preview"
+    assert state["lines"] == {"D0451": 1, "D0462": 1}
+    # Destination also names an existing line. It cannot be the swap source.
+    assert (await ask("replace the noodles with D0462"))[-1]["outcome"] == "preview"
+    assert state["lines"] == {"D0462": 2}
+
+
+async def test_milder_swap_targets_the_named_item_in_a_mixed_cart(account):
+    state, ask = account()
+    await ask("order D0458")
+    await ask("order D0452")
+    events = await ask("swap the paneer for something less spicy")
+    assert events[-1]["outcome"] == "preview"
+    lines = state["preview"]["lines"]
+    assert len(lines) == 2
+    assert any(d["id"] == "D0452" and d["spice_level"] == 4 for d in lines)
+    assert any(d["id"] != "D0458" and d["spice_level"] < 3 for d in lines)
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "swap the paneer for something less spicy",
+        "paneer ki jagah kuch kam teekha de do",
+        "paneer ko kam spicy wale se badal do",
+    ],
+)
+async def test_less_spicy_swap_retains_quantity(account, request_text):
+    state, ask = account()
+    await ask("order two D0458")
+    before = state["preview"]
+    events = await ask(request_text)
+    assert events[-1]["outcome"] == "preview"
+    after = state["preview"]
+    assert after["decision_id"] != before["decision_id"]
+    assert after["lines"][0]["quantity"] == 2
+    assert after["lines"][0]["spice_level"] < before["lines"][0]["spice_level"]
+    assert after["restaurant"] == before["restaurant"]
+    assert not state.get("orders")
+
+
+async def test_hinglish_multiple_turns_and_approval(account):
+    state, ask = account()
+    events = await ask("Mujhe ₹300 se kam mein teekha veg dosa dikhao, moongfali ke bina")
+    assert events[-1]["outcome"] == "results" and "mein" in reply(events)
+    choices = next(e for e in events if e["type"] == "Results")
+    assert all(d["price"] < 300 and d["spice_level"] >= 4 for d in choices["dishes"])
+    assert choices["constraints"]["exclude_allergens"] == ["peanut"]
+    assert not state.get("lines")
+    assert (await ask("pehla wala add karo"))[-1]["outcome"] == "preview"
+    decision = state["preview"]["decision_id"]
+    events = await ask("isko do kar do")
+    assert events[-1]["outcome"] == "clarify" and "limit chahiye" in reply(events)
+    await ask("haan", decision_id=decision)
+    assert not state.get("orders")
+    state, ask = account()
+    assert (await ask("D0001 order kar do"))[-1]["outcome"] == "preview"
+    events = await ask("do kar do")
+    assert "Order place karein?" in reply(events) and state["lines"] == {"D0001": 2}
+    decision = state["preview"]["decision_id"]
+    await ask("haan par ruko", decision_id=decision)
+    assert not state.get("orders")
+    await ask("cart review karo")
+    assert (await ask("haan ji"))[-1]["outcome"] == "clarify"
+    await ask("cart review karo")
+    events = await ask("haan, order place kar do", decision_id=state["preview"]["decision_id"])
+    assert events[-1]["outcome"] == "placed" and "place ho gaya" in reply(events)
+    events = await ask("mera order kahan hai?")
+    assert events[-1]["outcome"] == "tracking" and "ka status" in reply(events)
+
+
+async def test_hinglish_preferences_negation_and_constraints(account):
+    state, ask = account()
+    await settings.apply_settings(
+        settings.Preference(revision=0, mode="hosted", language="hinglish"), "user"
+    )
+    assert "khaali" in reply(await ask("review my cart"))
+    intent = interpret(
+        "Mujhe 300 rupaye ke andar kuch teekha chahiye, 30 minute mein, moongfali aur doodh nahi"
+    )
+    assert intent.constraints == {
+        "max_total": 300,
+        "inclusive": True,
+        "max_eta": 30,
+        "min_spice": 4,
+        "max_spice": 5,
+        "exclude_allergens": ["dairy", "peanut"],
+    }
+    assert interpret("do dosa order kar do").quantity == 2
+    assert interpret("Mujhe 2 idli dikhao").action == "search"
+    assert interpret("kuch sasta aur jaldi dikhao").cheapest
+    assert interpret("kuch sasta aur jaldi dikhao").speedy
+    for text in (
+        "D0001 order mat karo",
+        "D0001 order nahi karna",
+        "D0001 mat add karo",
+        "D0003 order karo, wheat allergy hai",
+        "D0003 order karo, mujhe gehun se allergy hai",
+        "bina pyaz ke dosa chahiye",
+    ):
+        await ask(text)
+        assert not state.get("lines")
+    await ask("order D0001")
+    events = await ask("nahi, rehne do", decision_id=state["preview"]["decision_id"])
+    assert "place nahi hua" in reply(events) and not state.get("orders")
+
+
+async def test_usual_uses_exact_receipt_and_rechecks_changed_limits(account):
+    state, ask = account()
+    assert (await ask("order my usual"))[-1]["outcome"] == "clarify"
+    await purchase(state, ask, "two D2114")
+    state["agent"] = {}
+    events = await ask("my usual")
+    result = next(e for e in events if e["type"] == "Results")
+    assert [d["id"] for d in result["dishes"]] == ["D2114"] and result["quantity"] == 2
+    assert not state["lines"] and not state.get("preview")
+    assert (await ask("order my usual under ₹500"))[-1]["outcome"] == "refuse"
+    assert not state["lines"]
+    state["profile"]["city"] = "Delhi"
+    assert (await ask("order my usual"))[-1]["outcome"] == "refuse"
+    assert not state["lines"]
+    state["profile"]["city"] = "Bengaluru"
+    await ask("my usual under ₹550 without dairy")
+    events = await ask("mera usual order kar do")
+    assert events[-1]["outcome"] == "preview" and "Pichhle" in reply(events)
+    assert state["lines"] == {"D2114": 2}
+    assert state["constraints"]["max_total"] == 550
+    assert "dairy" in state["constraints"]["exclude_allergens"]
+    assert len(state["orders"]) == 1
+
+
+async def test_cancelled_history_ties_allergens_and_last_meal(account):
+    state, ask = account()
+    cancelled = await purchase(state, ask, "D0001")
+    commerce.execute(state, "cancel_order", {"order_id": cancelled["order_id"]})
+    assert (await ask("my usual"))[-1]["outcome"] == "clarify"
+    await purchase(state, ask, "D0003")
+    await purchase(state, ask, "D0005")
+    events = await ask("order my usual")
+    result = next(e for e in events if e["type"] == "Results")
+    assert {d["id"] for d in result["dishes"]} == {"D0003", "D0005"}
+    assert not state["lines"] and not state.get("preview")
+    await purchase(state, ask, "D0003")
+    state["profile"]["allergens"].append("gluten")
+    assert (await ask("order my usual"))[-1]["outcome"] == "refuse"
+    assert not state["lines"] and not state.get("preview")
+    await purchase(state, ask, "D0001")
+    events = await ask("same as last time")
+    result = next(e for e in events if e["type"] == "Results")
+    assert [d["id"] for d in result["dishes"]] == ["D0001"]
+    assert (await ask("pichli baar wala order kar do"))[-1]["outcome"] == "preview"
+    assert state["lines"] == {"D0001": 1}
+
+
+async def test_progress_and_verified_text_precede_checkout(account):
+    _, ask = account()
+    events = await ask("order D0001")
+    first_progress = next(n for n, e in enumerate(events) if e["type"] == "ProgressDelta")
+    first_text = next(n for n, e in enumerate(events) if e["type"] == "TextDelta")
+    tool = lambda kind, name: next(
+        n for n, e in enumerate(events) if e["type"] == kind and e["name"] == name
+    )
+    assert first_progress < tool("ToolStarted", "view_cart")
+    assert tool("ToolFinished", "add_to_cart") < first_text < tool("ToolStarted", "preview_order")
+    assert "Mysore Masala Dosa" in reply(events) and "₹343?" in reply(events)

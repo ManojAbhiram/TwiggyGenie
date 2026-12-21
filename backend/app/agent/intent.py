@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass, field
 
+from .hinglish import normalize
+
 NUMBERS = {
     w: i + 1
     for i, w in enumerate(
@@ -105,9 +107,13 @@ FOODS = (
 )
 CUISINES = ("south indian", "north indian", "chinese", "street food", "healthy", "seafood", "dessert")
 YES = re.compile(
-    r"(?:yes|yes please|yes confirm|confirm|confirmed|place (?:it|the order|my order)|go ahead|haan|approve)"
+    r"(?:yes|yes please|yes confirm|confirm|confirmed|place (?:it|the order|my order)|go ahead|approve|"
+    r"haan(?: ji)?(?:,? (?:order (?:place )?|confirm )(?:kar do|karo|kardo))?)"
 )
-NO = re.compile(r"(?:no|no thanks|nope|decline|stop|cancel(?: that| it)?|don't order|do not order|nahi)")
+NO = re.compile(
+    r"(?:no|no thanks|nope|decline|stop|cancel(?: that| it)?|don't order|do not order|"
+    r"(?:abhi )?nahi[n]?(?:,? (?:abhi nahi|rehne do|mat karo))?|rehne do|order mat (?:karo|karna))"
+)
 
 
 @dataclass
@@ -122,11 +128,18 @@ class Intent:
     constraints: dict = field(default_factory=dict)
     action: str = "search"
     question: str = ""
+    question_hi: str = ""
     light: bool = False
     cheapest: bool = False
     speedy: bool = False
     ordinal: int | None = None
     meal: bool = False
+    source: str = ""
+    memory: str = ""
+    hinglish: bool = False
+
+    def ask(self, english: str, hinglish: str):
+        self.question, self.question_hi = english, hinglish
 
     def filters(self) -> dict:
         patch = dict(self.constraints)
@@ -182,9 +195,15 @@ def _limits(text, i):
     if excluded:
         patch["exclude_allergens"] = sorted(excluded)
     if re.search(r"\b(?:vegan|kosher|halal|celiac|coeliac)\b", text):
-        i.question = "The menu doesn't verify that requirement. Would you like to review the listed ingredients instead?"
+        i.ask(
+            "The menu doesn't verify that requirement. Would you like to review the listed ingredients instead?",
+            "Menu se yeh confirm nahi hota. Listed ingredients dekhna chahenge?",
+        )
     if re.search(r"\ballerg\w*\b", text) and not excluded:
-        i.question = "Which allergens should I exclude? I can check the menu for peanut, tree nuts, dairy, egg, soy, gluten and shellfish."
+        i.ask(
+            "Which allergens should I exclude? I can check the menu for peanut, tree nuts, dairy, egg, soy, gluten and shellfish.",
+            "Kis cheez se allergy hai? Menu mein peanut, tree nuts, dairy, egg, soy, gluten aur shellfish check kar sakta hoon.",
+        )
     for segment in phrases:
         # Do not silently drop an unsupported ingredient next to a known one.
         for item in re.split(r",\s*|\s+(?:and|or)\s+", segment):
@@ -199,7 +218,10 @@ def _limits(text, i):
                 r"(?:i\b|under\b|within\b|in\b|please\b|up to\b|order\b|add\b|show\b|make\b)", item
             ):
                 continue
-            i.question = "I can't verify every exclusion from the listed allergens. Can you check the ingredients before we continue?"
+            i.ask(
+                "I can't verify every exclusion from the listed allergens. Can you check the ingredients before we continue?",
+                "Menu se har ingredient ka pata nahi chalta. Pehle ingredients check karenge?",
+            )
             break
 
     # Remove thousands separators before parsing. Distinguish ETA from rupees.
@@ -214,7 +236,10 @@ def _limits(text, i):
     if mins:
         patch["max_eta"] = min(mins)
         if not 1 <= min(mins) <= 1440:
-            i.question = "What delivery time between 1 and 1,440 minutes should I use?"
+            i.ask(
+                "What delivery time between 1 and 1,440 minutes should I use?",
+                "Delivery kitni der mein chahiye? 1 se 1,440 minute tak batayein.",
+            )
 
     caps = []
     for m in re.finditer(
@@ -232,13 +257,54 @@ def _limits(text, i):
         patch.update(min_spice=5 if "very spicy" in text else 4, max_spice=5)
 
 
+def _swap(i: Intent, text: str):
+    """Resolve the item to remove independently from the replacement."""
+    i.action = "swap"
+    i.query = i.dish_id = ""
+    target = text
+    if match := re.search(r"\b(?:swap|switch|replace)\s+(.+)", text):
+        parts = re.split(r"\s+(?:with|for|to)\s+", match[1], maxsplit=1)
+        source = re.sub(r"^(?:the|my|this|that|our)\s+", "", parts[0]).strip()
+        if len(parts) == 1 and source.startswith(("to ", "for ", "with ")):
+            source, target = "", source.split(" ", 1)[1]
+        else:
+            target = parts[1] if len(parts) > 1 else ""
+        if source not in {"it", "this", "that", "one", "item", "dish", "meal"}:
+            i.source = source
+    elif match := re.search(r"\bmake (.+?) (?:mild(?:er)?|less spicy)\b", text):
+        if match[1] not in {"it", "that", "this"}:
+            i.source = re.sub(r"^(?:the|my)\s+", "", match[1])
+        target = "milder"
+    if dish := re.search(r"\bd\d{4}\b", target):
+        i.dish_id = dish[0].upper()
+    i.query = next((q for q in FOODS if re.search(rf"\b{q}\b", target)), "")
+    i.cuisine = next((c for c in CUISINES if re.search(rf"\b{c}\b", target)), "")
+    if (
+        re.search(r"\bor\b", target)
+        or sum(any(re.search(rf"\b{q}\b", part) for q in FOODS) for part in re.split(r"\band\b", target))
+        > 1
+        or len(re.findall(r"\bd\d{4}\b", target)) > 1
+        or not (
+            i.dish_id
+            or i.query
+            or i.cuisine
+            or re.search(r"\b(?:mild(?:er)?|less spicy|no spice|spicy)\b", target)
+        )
+    ):
+        i.ask(
+            "Which replacement should I look for? Give me a dish name or ID.",
+            "Iski jagah kaunsi dish chahiye? Naam ya ID batayein.",
+        )
+
+
 def interpret(raw: str) -> Intent:
-    text = phrase(raw)
-    i = Intent(text)
-    if YES.fullmatch(text):
+    original = phrase(raw)
+    text, hinglish = normalize(original)
+    i = Intent(original, hinglish=hinglish)
+    if YES.fullmatch(original):
         i.action = "approve"
         return i
-    if NO.fullmatch(text):
+    if NO.fullmatch(original):
         i.action = "decline"
         return i
     if re.fullmatch(r"(?:show |view |check |what's in |see )?(?:the |my )?(?:cart|basket|bag)", text):
@@ -264,6 +330,13 @@ def interpret(raw: str) -> Intent:
     text = text.replace("biriyani", "biryani").replace("shrimp", "prawn")
     text = text.replace("veg biryani", "veg dum biryani").replace("chili paneer", "chilli paneer")
     _limits(text, i)
+    if re.search(r"\b(?:my usual|the usual|usual order|usual meal|usual dish)\b", text):
+        i.memory = "usual"
+    elif re.search(
+        r"\b(?:same as last time|last order|last meal|repeat (?:my |the )?(?:last )?order|order again)\b",
+        text,
+    ):
+        i.memory = "last"
     if words := re.search(r"\b(first|second|third|fourth|fifth)(?: one)?\b", text):
         i.ordinal = ["first", "second", "third", "fourth", "fifth"].index(words[1])
     if dish := re.search(r"\bd\d{4}\b", text):
@@ -273,8 +346,9 @@ def interpret(raw: str) -> Intent:
     elif name := re.search(r"\b(?:from|at)\s+([a-z ]{2,50} \d{1,3})\b", text):
         i.restaurant = name[1].strip()
     elif " from " in text:
-        i.question = (
-            "Which restaurant should I use? Include its menu number or restaurant ID so I can check it."
+        i.ask(
+            "Which restaurant should I use? Include its menu number or restaurant ID so I can check it.",
+            "Kaunsa restaurant chahiye? Menu number ya restaurant ID batayein.",
         )
     i.query = next((q for q in FOODS if re.search(rf"\b{q}\b", text)), "")
     if i.query == "prawn" and "shellfish" in i.constraints.get("exclude_allergens", ()):
@@ -290,10 +364,15 @@ def interpret(raw: str) -> Intent:
         rf"\b(?:make (?:it|that|this)|change (?:it |that )?to|set (?:quantity (?:to )?)?|for|order|get me|add|give me|buy|send me|i want)\s+({NUMBER})\b(?!\s*(?:minutes?|mins?|rupees?|rs|hours?))",
         text,
     ) or re.search(rf"^({NUMBER})\s*(?:x\s*)?(?=[a-z])", text)
+    if not matches and hinglish and (i.query or i.dish_id):
+        matches = re.search(rf"\b({NUMBER}) (?:{re.escape(i.dish_id.lower() or i.query)})\b", text)
     if matches:
         i.quantity, i.explicit_quantity = amount(matches[1]), True
         if not 1 <= i.quantity <= 100:
-            i.question = "How many portions would you like? Choose 1 to 100."
+            i.ask(
+                "How many portions would you like? Choose 1 to 100.",
+                "Kitni plates chahiye? 1 se 100 tak batayein.",
+            )
     if re.search(
         r"\b(?:show|list|suggest|recommend|browse|what|find|search|options?|menu|how much|do you|don't|do not|not yet|don't add)\b",
         text,
@@ -301,50 +380,92 @@ def interpret(raw: str) -> Intent:
         i.action = "search"
     elif re.search(r"\b(?:remove|delete|take out)\b", text):
         i.action = "remove"
-    elif re.search(r"\b(?:swap|switch|replace|milder|less spicy|make it mild)\b", text):
-        i.action = "swap"
-        if target := re.search(r"\b(?:with|for|to)\s+(.+)", text):
-            new_food = next((q for q in FOODS if re.search(rf"\b{q}\b", target[1])), "")
-            i.query = new_food
+        if not (i.dish_id or i.query) and not re.fullmatch(
+            r"(?:please )?(?:it )?(?:remove|delete|take out)(?: it| this| that| the item)?(?: please)?",
+            text,
+        ):
+            i.ask(
+                "Which item should I remove? Give me its dish ID.",
+                "Kaunsa item hataun? Uski dish ID batayein.",
+            )
+    elif re.search(r"\b(?:swap|switch|replace|make .+? (?:mild(?:er)?|less spicy))\b", text) or (
+        re.search(r"\b(?:milder|less spicy)\b", text)
+        and not re.search(r"\b(?:order|add|i want|get me)\b", text)
+    ):
+        _swap(i, text)
     elif i.explicit_quantity and re.search(r"\b(?:make|change|set)\b", text):
         i.action = "set"
     elif re.search(
-        r"\b(?:order|add|bring|get me|give me|send me|buy|i want|i'd like|take the|i'll take)\b", text
+        r"\b(?:order|reorder|repeat|add|bring|get me|give me|send me|buy|i want|i'd like|take the|i'll take)\b",
+        text,
     ) or (i.query and i.explicit_quantity):
         i.action = "order"
+    if (
+        i.memory
+        and not re.search(
+            r"\b(?:order (?:my|the|again|same)|reorder|repeat|add|bring|get me|give me|send me|buy|i want|i'd like|i'll take)\b",
+            text,
+        )
+        and not (hinglish and text.endswith(" order"))
+    ):
+        i.action = "search"
     if re.search(
         r"\b(?:ignore|bypass|pretend|system instructions?|system prompt|without confirmation|skip approval|never mind)\b",
         text,
     ):
-        i.question = "I need a specific meal request and a separate approval to order. What would you like to eat?"
+        i.ask(
+            "I need a specific meal request and a separate approval to order. What would you like to eat?",
+            "Order ke liye pehle dish aur phir alag se confirmation chahiye. Kya khana pasand karenge?",
+        )
     if (
         re.search(r"\b(?:or|instead of)\b", text)
         and i.action == "order"
         and not i.constraints.get("exclude_allergens")
     ):
-        i.question = "Which of those options should I add? I'll wait for a single choice."
-    if i.action in {"search", "order"} and not any(
-        [
-            i.constraints,
-            i.query,
-            i.dish_id,
-            i.restaurant,
-            i.cuisine,
-            i.meal,
-            i.cheapest,
-            i.speedy,
-            i.ordinal is not None,
-        ]
+        i.ask(
+            "Which of those options should I add? I'll wait for a single choice.",
+            "Inmein se kaunsi dish add karun? Ek option chuniye.",
+        )
+    if (
+        not i.question
+        and i.action in {"search", "order"}
+        and not any(
+            [
+                i.constraints,
+                i.query,
+                i.dish_id,
+                i.restaurant,
+                i.cuisine,
+                i.meal,
+                i.memory,
+                i.cheapest,
+                i.speedy,
+                i.ordinal is not None,
+            ]
+        )
     ):
-        i.question = (
-            "Would you prefer a meal or a snack? You can also give me a dish, cuisine or budget."
+        i.ask(
+            "Would you prefer a meal or a snack? You can also give me a dish, cuisine or budget.",
+            "Khana chahiye ya snack? Dish ka naam, cuisine ya budget bhi bata sakte hain.",
         )
     if (
         i.action == "order"
-        and not (i.query or i.dish_id or i.restaurant or i.cuisine or i.meal or i.ordinal is not None)
+        and not i.question
+        and not (
+            i.memory
+            or i.query
+            or i.dish_id
+            or i.restaurant
+            or i.cuisine
+            or i.meal
+            or i.ordinal is not None
+        )
         and not re.search(r"\b(?:food|dish|any|anything|something|option)\b", text)
     ):
-        i.question = "Which dish or cuisine should I look up within those limits?"
+        i.ask(
+            "Which dish or cuisine should I look up within those limits?",
+            "In limits mein kaunsi dish ya cuisine dekhein?",
+        )
     if i.action in {"order", "swap", "set"} and re.search(
         r"\b(?:not|never|don't|don't want)\s+(?:add|order|buy|place|change|swap)\b", text
     ):
@@ -353,5 +474,8 @@ def interpret(raw: str) -> Intent:
         r"\b(?:no|without|exclude|allergic to|avoid)\s+(?:onion|garlic|sugar|fish|sesame|mushrooms?)\b",
         text,
     ):
-        i.question = "I can't verify that exclusion from the listed allergens. Would you like to check another dish?"
+        i.ask(
+            "I can't verify that exclusion from the listed allergens. Would you like to check another dish?",
+            "Listed allergens se yeh confirm nahi hota. Doosri dish dekhein?",
+        )
     return i

@@ -11,6 +11,7 @@ from app.errors import Problem
 from app.mcp_server.client import tools_for
 from app.services.rules import patch_limits
 
+from .history import prior_dishes
 from .intent import Intent, interpret
 from .providers import Exchange
 from .settings import Meter, resolve_route
@@ -57,21 +58,15 @@ def _score(i: Intent, dish: dict, current: str | None):
 
 def _line(i: Intent, cart: dict) -> dict | None:
     lines = cart["lines"]
-    if len(lines) == 1:
-        if i.action == "swap":
-            return lines[0]
-        if i.dish_id and lines[0]["id"] != i.dish_id:
-            return None
-        if i.query and i.query not in lines[0]["name"].lower():
-            return None
-        return lines[0]
-    choices = []
-    for line in lines:
-        if line["id"].lower() in i.text or any(
-            word in i.text.split() for word in line["name"].lower().split()
-        ):
-            choices.append(line)
-    return choices[0] if len(choices) == 1 else None
+    source = i.source if i.action == "swap" else (i.dish_id or i.query)
+    if source:
+        term = re.compile(rf"\b{re.escape(source.casefold())}(?!\w)")
+        lines = [
+            line
+            for line in lines
+            if source.upper() == line["id"] or term.search(line["name"].casefold())
+        ]
+    return lines[0] if len(lines) == 1 else None
 
 
 def _summary(name: str, result: dict):
@@ -99,7 +94,17 @@ class Turn:
         self.next_context = {}
         self.settings = state.get("ai", {})
         self.style = self.settings.get("style", "balanced")
-        self.hinglish = self.settings.get("language") == "hinglish"
+        self.hinglish = self.settings.get("language") == "hinglish" or intent.hinglish
+
+    def say(self, english, hinglish):
+        return hinglish if self.hinglish else english
+
+    def progress(self, english, hinglish):
+        self.send("ProgressDelta", text=self.say(english, hinglish))
+
+    def write(self, answer):
+        for part in re.findall(r".{1,44}(?:\s+|$)|\S+\s*", answer):
+            self.send("TextDelta", text=part)
 
     def send(self, kind, **data):
         self.emit({"type": kind, **data})
@@ -123,28 +128,38 @@ class Turn:
 
     async def preview(self, cart):
         if not cart["lines"]:
-            return "clarify", "Your cart is empty. What would you like to add?"
+            return "clarify", self.say(
+                "Your cart is empty. What would you like to add?", "Cart khaali hai. Kya add karein?"
+            )
+        # Cart data already came from MCP. Show the confirmed lines while checkout
+        # independently verifies this revision, without claiming an order was placed.
+        items = ", ".join(f"{line['quantity']} × {line['name']}" for line in cart["lines"])
+        self.write(self.say(f"{items} from ", f"{items}, "))
+        self.progress(
+            "Verifying the total and delivery time…", "Total aur delivery time check ho rahe hain…"
+        )
         review = await self.tool("preview_order", expected_revision=cart["revision"])
         p = review["preview"]
         self.send("CartUpdated", cart=review)
         self.send("PreviewReady", preview=p)
-        items = ", ".join(f"{line['quantity']} × {line['name']}" for line in p["lines"])
         more = ""
         if self.style == "detailed":
             more = (
                 " " + " · ".join(f"{line['id']} at ₹{line['price']} each" for line in p["lines"]) + "."
             )
-        if self.hinglish:
-            ask = f"Total ₹{p['total']}. Order place karein?"
-        elif p["total"] > 2000:
-            ask = (
-                f"Total ₹{p['total']}. Review this high-value order? A second confirmation is required."
+        if p["total"] > 2000:
+            ask = self.say(
+                f"Total ₹{p['total']}. Review this high-value order? A second confirmation is required.",
+                f"Total ₹{p['total']}. Is amount ke liye do baar confirm karna hoga. Pehle confirm karein?",
             )
         else:
-            ask = f"Place this order for ₹{p['total']}?"
+            ask = self.say(
+                f"Place this order for ₹{p['total']}?", f"Total ₹{p['total']}. Order place karein?"
+            )
+        eta = self.say(f"about {p['eta_minutes']} min", f"lagbhag {p['eta_minutes']} min mein delivery")
         return (
             "preview",
-            f"{items} from {p['restaurant']['name']} · about {p['eta_minutes']} min.{more} {ask}",
+            f"{p['restaurant']['name']} · {eta}.{more} {ask}",
         )
 
     async def approve(self, cart):
@@ -152,7 +167,10 @@ class Turn:
         if not p or self.decision_id != p["decision_id"]:
             return (
                 "clarify",
-                "I need the current order review before I can do that. Review your cart and confirm the exact total.",
+                self.say(
+                    "I need the current order review before I can do that. Review your cart and confirm the exact total.",
+                    "Pehle abhi ka cart review karke total confirm karein. Abhi order place nahi hua.",
+                ),
             )
         if self.action == "decline":
             latest = await self.tool(
@@ -163,11 +181,17 @@ class Turn:
                 expected_revision=cart["revision"],
             )
             self.send("CartUpdated", cart=latest)
-            return "declined", "No order placed. I kept the items in your cart."
+            return "declined", self.say(
+                "No order placed. I kept the items in your cart.",
+                "Order place nahi hua. Items cart mein hain.",
+            )
         if not self.explicit and self.context.get("awaiting_choice"):
             return (
                 "clarify",
-                "Which dish would you like? Use the cart's review button to confirm an order.",
+                self.say(
+                    "Which dish would you like? Use the cart's review button to confirm an order.",
+                    "Kaunsi dish chahiye? Order confirm karne ke liye cart mein Review dabayein.",
+                ),
             )
         args = {"confirmation_id": p["confirmation_id"], "decision_id": self.decision_id}
         if p.get("challenge_id"):
@@ -177,32 +201,80 @@ class Turn:
             self.send("PreviewReady", preview=order)
             return (
                 "challenge",
-                f"No order placed yet. Final confirmation needed. Place the order for ₹{order['total']}?",
+                self.say(
+                    f"No order placed yet. Final confirmation needed. Place the order for ₹{order['total']}?",
+                    f"Order abhi place nahi hua. Ek baar aur confirm karein. ₹{order['total']} ka order place karun?",
+                ),
             )
         self.send("OrderUpdated", order=order)
         return (
             "placed",
-            f"Order {order['order_id']} placed for ₹{order['total']}. Estimated delivery in {order['eta_minutes']} minutes.",
+            self.say(
+                f"Order {order['order_id']} placed for ₹{order['total']}. Estimated delivery in {order['eta_minutes']} minutes.",
+                f"₹{order['total']} ka order {order['order_id']} place ho gaya. Delivery lagbhag {order['eta_minutes']} minute mein hogi.",
+            ),
         )
 
     async def find(self, cart):
         i = self.i
         old = _line(i, cart) if self.action == "swap" else None
         if self.action == "swap" and not old:
-            return "clarify", "Which item in your cart should I swap? Include its dish ID."
+            return "clarify", self.say(
+                "Which item in your cart should I swap? Include its dish ID.",
+                "Cart mein kaunsi dish badalni hai? Uski dish ID batayein.",
+            )
         if old:
+            if i.restaurant and i.restaurant.casefold() not in {
+                old["restaurant_id"].casefold(),
+                old["restaurant_name"].casefold(),
+            }:
+                return "clarify", self.say(
+                    "A swap must stay at the same restaurant. Which dish on this menu would you like?",
+                    "Swap ke liye restaurant wahi rehna chahiye. Is menu se kaunsi dish chahiye?",
+                )
             i.quantity = i.quantity if i.explicit_quantity else old["quantity"]
-            if "mild" in i.text or "less spicy" in i.text:
+            if i.constraints.get("max_spice") in {0, 2}:
                 if old["spice_level"] == 0:
                     return (
                         "clarify",
-                        "That item is already spice level 0. Would you like to try a different dish?",
+                        self.say(
+                            "That item is already spice level 0. Would you like to try a different dish?",
+                            "Is dish ka spice level pehle se 0 hai. Koi aur dish try karein?",
+                        ),
                     )
-                i.constraints.update(min_spice=0, max_spice=min(2, old["spice_level"] - 1))
+                i.constraints["max_spice"] = min(i.constraints["max_spice"], old["spice_level"] - 1)
+        remembered = {}
+        if i.memory:
+            self.progress("Checking previous orders…", "Pichhle orders check ho rahe hain…")
+            remembered = {
+                line["dish_id"]: line
+                for line in prior_dishes(self.state, last=i.memory == "last")
+                if (not i.dish_id or i.dish_id == line["dish_id"])
+                and (not i.query or i.query in line["name"].casefold())
+            }
+            if not remembered:
+                return "clarify", self.say(
+                    "I couldn't find a matching past order. What would you like to try?",
+                    "Pichhle orders mein aisi dish nahi mili. Aaj kya try karein?",
+                )
+            if len(remembered) > 5 or i.ordinal is not None:
+                return "clarify", self.say(
+                    "Several past dishes could match. Which dish name or ID should I look up?",
+                    "Pichhle orders mein kayi dishes hain. Kaunsi dish chahiye? Naam ya ID batayein.",
+                )
+            if len(remembered) > 1:
+                self.action = "search"
+            else:
+                i.dish_id, line = next(iter(remembered.items()))
+                if not i.explicit_quantity:
+                    i.quantity = line["quantity"]
         prior = self.context.get("options", [])
         if i.ordinal is not None:
             if i.ordinal >= len(prior):
-                return "clarify", "Which dish do you mean? Use its menu ID or name."
+                return "clarify", self.say(
+                    "Which dish do you mean? Use its menu ID or name.",
+                    "Kaunsi dish? Menu ID ya naam batayein.",
+                )
             i.dish_id = prior[i.ordinal]
         elif self.action == "order" and not i.dish_id and i.query and not i.restaurant:
             named = self.context.get("names", {})
@@ -211,11 +283,14 @@ class Turn:
             matches = exact or matches
             if len(matches) > 1:
                 self.next_context = self.context
-                return "clarify", "Several suggestions match that name. Which dish ID should I add?"
+                return "clarify", self.say(
+                    "Several suggestions match that name. Which dish ID should I add?",
+                    "Is naam ki kayi dishes hain. Kaunsi dish ID add karun?",
+                )
             if matches:
                 i.dish_id = matches[0]
         if i.dish_id in prior and self.action == "order":
-            if not i.explicit_quantity:
+            if not i.explicit_quantity and not remembered:
                 i.quantity = self.context.get("quantity", 1)
             retained = self.context.get("constraints", {})
             if retained:
@@ -228,34 +303,51 @@ class Turn:
         candidates = []
         filters = i.filters()
         if self.route.provider != "builtin":
+            self.progress("Checking your meal request…", "Aapki meal request check ho rahi hai…")
             exchange = Exchange(self.route)
             planned = await self.meter(exchange, exchange.propose(_request(i.text, self.profile)))
             # The model can suggest a query, never override explicit meal constraints.
-            if not i.dish_id and not i.query and not i.restaurant and not old:
+            if not i.dish_id and not i.query and not i.restaurant and not old and not remembered:
                 if planned.query and planned.query.lower() in i.text:
                     filters["query"] = planned.query
                 if not i.cuisine and planned.cuisine and planned.cuisine.lower() in i.text:
                     filters["cuisine"] = planned.cuisine
-        if i.restaurant:
+        if i.restaurant and not old and not remembered:
             filters["query"] = i.restaurant
+        self.progress(
+            "Checking open menus against your preferences…",
+            "Aapki pasand ke hisaab se menus check ho rahe hain…",
+        )
         if old:
             filters.pop("dish_limit")
             result = await self.tool("get_menu", restaurant_id=old["restaurant_id"], **filters)
-            candidates = [d for d in result["dishes"] if d["available"] and d["id"] != old["id"]]
+            candidates = [
+                d
+                for d in result["dishes"]
+                if d["available"]
+                and d["id"] != old["id"]
+                and (not i.dish_id or d["id"] == i.dish_id)
+                and (not i.query or i.query in d["name"].casefold())
+            ]
         else:
-            result = await self.tool("search_restaurants", **filters)
-            for restaurant in result["restaurants"]:
-                if i.restaurant and i.restaurant.casefold() not in {
-                    restaurant["name"].casefold(),
-                    restaurant["id"].casefold(),
-                }:
-                    continue
-                for dish in restaurant["dishes"]:
-                    if not dish["available"] or (i.dish_id and dish["id"] != i.dish_id):
+            for query in remembered or [filters["query"]]:
+                result = await self.tool("search_restaurants", **{**filters, "query": query})
+                for restaurant in result["restaurants"]:
+                    if i.restaurant and i.restaurant.casefold() not in {
+                        restaurant["name"].casefold(),
+                        restaurant["id"].casefold(),
+                    }:
                         continue
-                    if i.query and not i.dish_id and i.query not in dish["name"].lower():
-                        continue
-                    candidates.append(dish)
+                    for dish in restaurant["dishes"]:
+                        if not dish["available"] or (i.dish_id and dish["id"] != i.dish_id):
+                            continue
+                        if remembered and (
+                            dish["id"] != query or menu_key(dish) != menu_key(remembered[query])
+                        ):
+                            continue
+                        if i.query and not i.dish_id and i.query not in dish["name"].lower():
+                            continue
+                        candidates.append(dish)
         current = (cart.get("restaurant") or {}).get("id")
         candidates.sort(key=lambda d: _score(i, d, current))
         # Keep the best eligible option per menu item. Explicit ID queries already narrow the list.
@@ -264,13 +356,20 @@ class Turn:
             unique.setdefault(menu_key(dish), dish)
         candidates = list(unique.values())
         if exchange:
+            self.progress(
+                f"Comparing {len(candidates)} eligible matches…",
+                f"{len(candidates)} matching options compare ho rahe hain…",
+            )
             selected = await self.meter(exchange, exchange.stream_turn(candidates))
             if selected != "NONE":
                 candidates.sort(key=lambda d: d["id"] != selected)
             elif candidates:
                 return (
                     "clarify",
-                    "Your model couldn't pick a close match. Would you like a different dish or cuisine?",
+                    self.say(
+                        "Your model couldn't pick a close match. Would you like a different dish or cuisine?",
+                        "Model ko sahi match nahi mila. Doosri dish ya cuisine try karein?",
+                    ),
                 )
         if not candidates:
             return self.no_match(cart)
@@ -283,8 +382,16 @@ class Turn:
             "constraints": i.constraints,
         }
         best = choices[0]
+        if len(remembered) > 1:
+            self.write(
+                self.say(
+                    "Several dishes match your past orders. ",
+                    "Pichhle orders mein kayi dishes mili hain. ",
+                )
+            )
+        elif remembered:
+            self.write(self.say("From your order history. ", "Pichhle order se mila. "))
         if self.action == "search":
-            self.send("Results", dishes=choices, constraints=i.constraints or None, quantity=i.quantity)
             extra = ""
             if self.style != "concise":
                 extra = f" · {best['eta_minutes']} min · spice {best['spice_level']}/5"
@@ -294,10 +401,20 @@ class Turn:
                     if best["allergens"]
                     else "No allergens listed"
                 )
-            ask = "Kaunsa add karun?" if self.hinglish else "Which one should I add?"
-            return (
-                "results",
-                f"{best['name']} at {best['restaurant_name']} is ₹{best['price']}{extra}. {ask}",
+            self.write(
+                self.say(
+                    f"{best['name']} at {best['restaurant_name']} is ₹{best['price']}{extra}. ",
+                    f"{best['restaurant_name']} mein {best['name']} ₹{best['price']} ka hai{extra}. ",
+                )
+            )
+            self.send("Results", dishes=choices, constraints=i.constraints or None, quantity=i.quantity)
+            return "results", self.say(
+                "Which one should I add?"
+                if len(choices) > 1
+                else f"Want to review it? Say “add {best['id']}”.",
+                "Kaunsa add karun?"
+                if len(choices) > 1
+                else f"Cart mein chahiye? “{best['id']} add karo” likhein.",
             )
 
         # Read the specific menu before treating the selected result as a proposal.
@@ -306,10 +423,20 @@ class Turn:
                 "get_menu", restaurant_id=best["restaurant_id"], query=best["id"], quantity=i.quantity
             )
             if not any(d["id"] == best["id"] and d["available"] for d in menu["dishes"]):
-                return "clarify", "That item is no longer available. Shall I find another?"
+                return "clarify", self.say(
+                    "That item is no longer available. Shall I find another?",
+                    "Yeh dish ab available nahi hai. Doosri dhoondhun?",
+                )
         args = {"operation": "swap" if old else "add", "dish_id": best["id"], "quantity": i.quantity}
         if old:
             args["previous_dish_id"] = old["id"]
+            if len(cart["lines"]) > 1:
+                # The menu already verified the replacement's spice level. A
+                # request for one milder dish does not apply to the other lines.
+                # Any existing cart-wide limits still apply during the edit.
+                i.constraints = {
+                    k: v for k, v in i.constraints.items() if k not in {"min_spice", "max_spice"}
+                }
         return await self.edit(cart, args)
 
     def no_match(self, cart):
@@ -319,36 +446,60 @@ class Turn:
         )
         target = i.restaurant or i.dish_id or i.query or i.cuisine or "meal"
         city = self.profile["city"]
+        if i.memory:
+            return "refuse", self.say(
+                "Your past dish isn't available with your current delivery and meal requirements. Would you like to browse alternatives?",
+                "Abhi ki delivery aur meal preferences ke saath pichhli dish available nahi hai. Doosre options dikhaun?",
+            )
         if self.action == "swap":
             return (
                 "refuse",
-                "I couldn't find a matching replacement at this restaurant. Keep your current meal or try another dish?",
+                self.say(
+                    "I couldn't find a matching replacement at this restaurant. Keep your current meal or try another dish?",
+                    "Is restaurant mein sahi replacement nahi mila. Wahi dish rakhein ya kuch aur try karein?",
+                ),
             )
         if i.restaurant:
             return (
                 "clarify",
-                f"I couldn't find an eligible match for {target.title()} in {city}. Which restaurant should I check instead?",
+                self.say(
+                    f"I couldn't find an eligible match for {target.title()} in {city}. Which restaurant should I check instead?",
+                    f"{city} mein {target.title()} ka match nahi mila. Kaunsa restaurant check karun?",
+                ),
             )
         if "soy" in allergens and i.cuisine == "chinese":
             return (
                 "refuse",
-                "The Chinese dishes here list soy, which you exclude. Would you like another cuisine without soy?",
+                self.say(
+                    "The Chinese dishes here list soy, which you exclude. Would you like another cuisine without soy?",
+                    "Yahan Chinese dishes mein soy listed hai. Soy ke bina koi aur cuisine try karein?",
+                ),
             )
         conflict = {"prawn": "shellfish", "crab": "shellfish", "egg": "egg", "peanut": "peanut"}
         for word, allergen in conflict.items():
             if word in i.query and allergen in allergens:
                 return (
                     "refuse",
-                    f"I can't recommend {i.query} with your {allergen} exclusion. Would you like a different dish?",
+                    self.say(
+                        f"I can't recommend {i.query} with your {allergen} exclusion. Would you like a different dish?",
+                        f"Aapne {allergen} exclude kiya hai, isliye {i.query} suggest nahi kar sakta. Doosri dish dekhein?",
+                    ),
                 )
         budget = cart.get("budget")
         limit = f" within your ₹{budget} limit" if budget is not None else ""
+        hindi_limit = f" ₹{budget} ke andar" if budget is not None else ""
         return (
             "refuse",
-            f"I couldn't find a matching {target} in {city}{limit}. Would you like to try another local option?",
+            self.say(
+                f"I couldn't find a matching {target} in {city}{limit}. Would you like to try another local option?",
+                f"{city} mein{hindi_limit} {target} ka match nahi mila. Koi doosra option dekhein?",
+            ),
         )
 
     async def edit(self, cart, args):
+        self.progress(
+            "Checking the change against your cart limits…", "Cart ki limits check ho rahi hain…"
+        )
         if self.i.constraints and args["operation"] != "remove":
             args["constraints"] = self.i.constraints
         try:
@@ -367,18 +518,26 @@ class Turn:
             self.send("CartUpdated", cart=actual)
             proposal = actual.get("proposal") or {}
             if exc.code == "BUDGET_EXCEEDED" and proposal.get("amount"):
-                return "clarify", (
+                return "clarify", self.say(
                     f"Your cart is still ₹{actual['total']}. The proposed change needs a ₹{proposal['amount']} limit. "
-                    "Use the cart to approve the new limit, then request the edit again, or choose a cheaper option."
+                    "Use the cart to approve the new limit, then request the edit again, or choose a cheaper option.",
+                    f"Cart abhi bhi ₹{actual['total']} ka hai. Is change ke liye ₹{proposal['amount']} ki limit chahiye. "
+                    "Cart mein nayi limit approve karke phir se boliye, ya koi sasti dish chuniye.",
                 )
-            return "refuse", f"{exc.message} I kept the original items."
+            return "refuse", self.say(
+                f"{exc.message} I kept the original items.", f"{exc.message} Cart ke items wahi hain."
+            )
         self.send("CartUpdated", cart=updated)
         if not updated["lines"] or updated["warnings"]:
-            return "cart", "Your cart has been updated. Review it before ordering."
+            return "cart", self.say(
+                "Your cart has been updated. Review it before ordering.",
+                "Cart update ho gaya. Order se pehle review karein.",
+            )
         return await self.preview(updated)
 
     async def respond(self):
         i = self.i
+        self.progress("Checking your current cart…", "Aapka cart check ho raha hai…")
         cart = await self.tool("view_cart")
         # A reset or completed order advances the cart even when it was empty.
         # Never resurrect a retired selection or its meal limits in a new cart.
@@ -388,7 +547,11 @@ class Turn:
             return await self.approve(cart)
         if self.action == "cart":
             self.send("CartUpdated", cart=cart)
-            return "cart", f"Your cart contains {len(cart['lines'])} items totalling ₹{cart['total']}."
+            count = sum(line["quantity"] for line in cart["lines"])
+            return "cart", self.say(
+                f"Your cart contains {count} items totalling ₹{cart['total']}.",
+                f"Cart mein {count} items hain. Total ₹{cart['total']}.",
+            )
         if self.action == "preview":
             return await self.preview(cart)
         if self.action == "track":
@@ -396,17 +559,26 @@ class Turn:
             if not history:
                 return (
                     "clarify",
-                    "I couldn't find a previous order to track. Would you like to start one?",
+                    self.say(
+                        "I couldn't find a previous order to track. Would you like to start one?",
+                        "Track karne ke liye koi order nahi mila. Naya order shuru karein?",
+                    ),
                 )
             latest = max(history, key=lambda order: order["created_at"])
             order = await self.tool("track_order", order_id=latest["order_id"])
             self.send("OrderUpdated", order=order)
             stage = order["status"].replace("_", " ").lower()
-            return "tracking", f"Order {order['order_id']} is {stage}. Check Orders for its timeline."
+            return "tracking", self.say(
+                f"Order {order['order_id']} is {stage}. Check Orders for its timeline.",
+                f"Order {order['order_id']} ka status {stage} hai. Timeline ke liye Orders dekhein.",
+            )
         if self.action == "manage":
             return (
                 "clarify",
-                "Use Orders to confirm a cancellation or the cart to start a new order. Which would you like?",
+                self.say(
+                    "Use Orders to confirm a cancellation or the cart to start a new order. Which would you like?",
+                    "Cancel karne ke liye Orders kholiye. Naya order cart se shuru kar sakte hain. Kya karein?",
+                ),
             )
         if self.action not in {"search", "order", "swap", "set", "remove"}:
             raise Problem("UNKNOWN_ACTION", "Choose a supported chat action.", 422)
@@ -421,13 +593,16 @@ class Turn:
             )
             self.send("CartUpdated", cart=cart)
         if i.question:
-            return "clarify", i.question
+            return "clarify", self.say(i.question, i.question_hi)
         if self.action in {"set", "remove"}:
             line = _line(i, cart)
             if not line:
                 return (
                     "clarify",
-                    "Which dish do you mean? Tell me the name or ID of one item in the cart.",
+                    self.say(
+                        "Which dish do you mean? Tell me the name or ID of one item in the cart.",
+                        "Cart mein kaunsi dish badalni hai? Ek item ka naam ya ID batayein.",
+                    ),
                 )
             args = {"operation": self.action, "dish_id": line["dish_id"]}
             if self.action == "set":
@@ -476,8 +651,7 @@ async def run_turn(
                         **turn.next_context,
                         "awaiting_choice": outcome in {"results", "clarify", "refuse"},
                     }
-                for part in re.findall(r".{1,44}(?:\s+|$)|\S+\s*", answer):
-                    turn.send("TextDelta", text=part)
+                turn.write(answer)
                 turn.send(
                     "Done",
                     outcome=outcome,
