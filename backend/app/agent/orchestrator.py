@@ -6,6 +6,7 @@ from contextlib import suppress
 from uuid import uuid4
 
 from app.db import locked, snapshot
+from app.dish_records import menu_key
 from app.errors import Problem
 from app.mcp_server.client import tools_for
 from app.services.rules import patch_limits
@@ -257,6 +258,11 @@ class Turn:
                     candidates.append(dish)
         current = (cart.get("restaurant") or {}).get("id")
         candidates.sort(key=lambda d: _score(i, d, current))
+        # Keep the best eligible option per menu item. Explicit ID queries already narrow the list.
+        unique = {}
+        for dish in candidates:
+            unique.setdefault(menu_key(dish), dish)
+        candidates = list(unique.values())
         if exchange:
             selected = await self.meter(exchange, exchange.stream_turn(candidates))
             if selected != "NONE":

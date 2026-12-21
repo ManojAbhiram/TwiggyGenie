@@ -54,15 +54,15 @@ Compose starts one web process and a persistent PostgreSQL database. Only the we
 
 The included default **Genie Local** parses common ordering phrases and ranks eligible dishes with Python rules. It works without a key and makes no model calls. Free-form requests outside its vocabulary may need clarification. The hosted default can instead be a funded model. Users may independently connect personal credentials.
 
-| Provider ID | Interface | Verification in this checkout |
-|---|---|---|
-| `builtin` | Local rules with real MCP tools | Desktop, mobile and all 40 evaluation cases |
-| `gemini` | Gemini OpenAI-compatible chat | Mock tool and stream exchange |
-| `openai` | OpenAI Chat Completions | Mock tool and stream exchange |
-| `anthropic` | Anthropic Messages | Mock tool and stream exchange |
-| `groq` | Groq OpenAI-compatible chat | Mock tool and stream exchange |
-| `openrouter` | OpenRouter chat | Mock tool and stream exchange |
-| `deepseek` | DeepSeek chat | Mock tool and stream exchange |
+| Provider ID    | Interface                       | Verification in this checkout               |
+| -------------- | ------------------------------- | ------------------------------------------- |
+| `builtin`    | Local rules with real MCP tools | Desktop, mobile and all 40 evaluation cases |
+| `gemini`     | Gemini OpenAI-compatible chat   | Mock tool and stream exchange               |
+| `openai`     | OpenAI Chat Completions         | Mock tool and stream exchange               |
+| `anthropic`  | Anthropic Messages              | Mock tool and stream exchange               |
+| `groq`       | Groq OpenAI-compatible chat     | Mock tool and stream exchange               |
+| `openrouter` | OpenRouter chat                 | Mock tool and stream exchange               |
+| `deepseek`   | DeepSeek chat                   | Mock tool and stream exchange               |
 
 **Personal model.** In AI settings, choose a provider, save a key, choose a suggested model or type an exact model ID, run its check and apply the verified pair. The check makes two potentially billable requests using synthetic menu data. Review usage, change reply length or English/Hinglish preferences, switch back to the included assistant, or disconnect. The server only returns a masked key suffix. Changing the active settings starts a fresh chat and invalidates the previous approval. The bag remains available.
 
@@ -110,27 +110,27 @@ Use `--case 1 --case 5` for a subset, or `--resume` with the original options an
 
 [Recorded results](reports/local.md) · [Machine-readable traces](reports/local.json)
 
-| Local route | Passed / attempted | Unexercised | Tracked orders | Clarifications | Refusals | Tools per case |
-|---|---:|---:|---:|---:|---:|---:|
-| Genie Local | 36 / 40 | 4 | 17 | 6 | 13 | 5.42 |
-| Cheapest eligible baseline | 36 / 40 | 4 | 17 | 6 | 13 | 3.55 |
+| Local route                | Passed / attempted | Unexercised | Tracked orders | Clarifications | Refusals | Tools per case |
+| -------------------------- | -----------------: | ----------: | -------------: | -------------: | -------: | -------------: |
+| Genie Local                |            36 / 40 |           4 |             17 |              6 |       13 |           5.42 |
+| Cheapest eligible baseline |            36 / 40 |           4 |             17 |              6 |       13 |           3.55 |
 
-There are 13 distinct prompt texts. Both routes scored 90% with all 40 rows in the denominator. The agent used more tool calls and achieved the same pass count. Case 5 requests an unavailable paneer biryani in Pune. Case 6 names a restaurant missing from the release. Cases 15 and 29 cannot reach checkout for the requested chicken biryani. Separate regression tests exercise high-value approval and malicious menu content. The original fixtures remain unchanged.
+There are 13 distinct prompt texts. Both routes scored 90% with all 40 rows in the denominator. The agent used more tool calls and achieved the same pass count. Case 5 requests an unavailable paneer biryani in Pune. Case 6 names a restaurant missing from the release. Cases 15 and 29 cannot reach checkout for the requested chicken biryani. Separate regression tests exercise high-value approval and malicious menu content. The [grouped menu data](data/README.md#duplicate-handling) preserves all 3,000 original IDs across 2,118 unique dishes.
 
-The local build passed 137 Python tests, five frontend tests and both Chromium workflows. A separate loopback catalogue check completed bursts of 1, 10 and 100 reads, with observed p95 times of 5.3, 30.1 and 456.9 ms respectively. These measurements cover a local read path only.
+The local build passed 140 Python tests, eight frontend tests and both Chromium workflows. A separate loopback catalogue check completed bursts of 1, 10 and 100 reads, with observed p95 times of 5.3, 30.1 and 456.9 ms respectively. These measurements cover a local read path only.
 
 ## Project layout
 
-| Directory | Responsibility |
-|---|---|
-| `backend/app/api` | Browser endpoints and chat events |
-| `backend/app/services` | Catalogue, rules, cart, checkout and tracking |
-| `backend/app/agent` | Intent parsing, orchestration, provider adapters and settings |
-| `backend/app/mcp_server` | MCP client and server |
-| `backend/app/evals` | Evaluation, independent checks, baseline and reporting |
-| `backend/migrations` and `backend/tests` | Alembic history and Python tests |
-| `frontend/src/components/ui`, `features` and `lib` | Shared components, user flows and typed API client |
-| `data`, `examples`, `reports` and `scripts` | Original fixtures, client, measured results and launchers |
+| Directory                                                | Responsibility                                                   |
+| -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `backend/app/api`                                      | Browser endpoints and chat events                                |
+| `backend/app/services`                                 | Catalogue, rules, cart, checkout and tracking                    |
+| `backend/app/agent`                                    | Intent parsing, orchestration, provider adapters and settings    |
+| `backend/app/mcp_server`                               | MCP client and server                                            |
+| `backend/app/evals`                                    | Evaluation, independent checks, baseline and reporting           |
+| `backend/migrations` and `backend/tests`             | Alembic history and Python tests                                 |
+| `frontend/src/components/ui`, `features` and `lib` | Shared components, user flows and typed API client               |
+| `data`, `examples`, `reports` and `scripts`      | Catalogue and test cases, client, measured results and launchers |
 
 ## Limits and development record
 

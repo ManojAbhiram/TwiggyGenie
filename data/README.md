@@ -6,9 +6,14 @@ India AI Open, Round 2, AI Engineer (Build). Seed your Twiggy Commerce API from 
 
 - `restaurants.json` / `restaurants.csv`: 120 restaurants in 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).
   `id` (R001 to R120), `name`, `city`, `cuisine`, `description`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band` (1 to 4).
-- `dishes.json` / `dishes.csv`: 3,000 dishes, 25 per restaurant.
-  `id` (D0001 to D3000), `restaurant_id`, `name`, `veg_type` (veg, egg, nonveg), `jain_friendly`, `spice_level` (1 to 5), `allergens` (list; `;`-separated in the CSV), `price` (rupees), `prep_minutes`, `rating`.
+- `dishes.json` and `dishes.csv` contain 2,118 unique dishes. Each restaurant has one row per full dish name. Size labels such as Regular and Large stay separate. The fields include `id`, `restaurant_id`, `name`, `veg_type` (veg, egg, nonveg), `jain_friendly`, `spice_level` (0 to 5), `allergens`, `price` in rupees, `prep_minutes` and `rating`.
 - `intents.json`: 40 sample user requests. Each has a user `profile` (diet, allergens, city), the request `text`, and `expect`: what a correct agent must do (constraints to respect, whether it should ask a clarifying question, confirm before ordering, or refuse).
+
+## Duplicate handling
+
+The first ID in ascending order is the main dish. The optional `variants` array stores 880 additional offers with their own ID, spice level, price, preparation time and rating. They share the parent dish's restaurant, name and dietary information. Two identical offers have alternate lookup IDs in `aliases`. D0774 points to D0763 and D2286 points to D2284. CSV stores variants as JSON and separates allergens and aliases with semicolons. Empty cells represent empty lists.
+
+The [loader](../backend/app/seed.py) checks that all 3,000 original IDs are available, 25 per restaurant. The ordering API exposes the individual IDs for compatibility. The storefront groups choices by name within each restaurant. Repeated prompts in the 40 evaluation cases have different user profiles.
 
 ## Notes
 

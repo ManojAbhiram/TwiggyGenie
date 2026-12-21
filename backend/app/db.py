@@ -18,12 +18,14 @@ from sqlalchemy import (
     Column,
     Float,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     String,
     Table,
     delete,
     select,
+    text,
     update,
 )
 from sqlalchemy.event import listens_for
@@ -112,6 +114,7 @@ dishes = Table(
     Column("restaurant_id", ForeignKey("restaurants.id"), index=True),
     Column("data", JSON),
 )
+Index("uq_menu_dish_name", dishes.c.restaurant_id, text("lower(trim(data ->> 'name'))"), unique=True)
 
 
 def new_id():

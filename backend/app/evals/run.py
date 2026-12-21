@@ -176,7 +176,7 @@ def open_run(path, config, resume):
 
 async def verify_database(oracle):
     async with db.engine.connect() as conn:
-        for table, raw in ((db.restaurants, oracle.restaurants), (db.dishes, oracle.dishes)):
+        for table, raw in ((db.restaurants, oracle.restaurants), (db.dishes, oracle.records)):
             rows = await conn.scalars(select(table.c.data))
             if {row["id"]: row for row in rows} != raw:
                 raise Stop(

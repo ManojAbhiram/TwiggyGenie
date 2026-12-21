@@ -47,7 +47,7 @@ flowchart LR
 | `operations` | Owner-scoped request digest, payload fingerprint, time and durable outcome or pending status. |
 | `allowances` | Atomic cumulative admission counters for hosted chat and hosted evaluation. |
 | `restaurants` | Stable ID, city and validated release row. |
-| `dishes` | Stable ID, restaurant foreign key and validated release row. |
+| `dishes` | One record per restaurant and full dish name. Alternate offers and equivalent source IDs are stored in the record. [Migration 0002](backend/migrations/versions/0002_unique_menu_dishes.py) adds a unique index and can restore the flat records. |
 
 PostgreSQL locks one account row for each operation. The service reads a copy, checks identity and the request fingerprint, validates the command, and commits changes and the operation receipt in the same transaction. A typed rejection can commit a retired approval, a restriction or a new proposal without accepting invalid lines. Unexpected exceptions roll back the transaction. No model request is made while holding that row lock. SQLite uses an immediate transaction and serializes writers for local tests.
 
@@ -81,7 +81,7 @@ Browser approvals bind to the displayed decision ID. A bare “yes” with no co
 
 ## Simulation
 
-- The seed validates 120 restaurants and 3,000 dishes, then upserts the release transactionally. City centres use the average restaurant coordinates. A delivery address is a display label. Coordinates determine travel.
+- The seed validates 120 restaurants and 2,118 menu items with 3,000 original IDs, then upserts the release transactionally. City centres use the average restaurant coordinates. A delivery address is a display label. Coordinates determine travel.
 - Travel minutes equal the ceiling of the great-circle distance in kilometres multiplied by 60 and divided by 25. Preparation runs in parallel, so the slowest dish determines prep time. Total price is the sum of units times quantity in whole rupees. There are no extra fees.
 - The cart enforces one restaurant, delivery city, supplied `is_open` flag, profile diet, meal constraints, allergen exclusions, total budget and ETA. A non-vegetarian profile permits all dish types. A specific non-vegetarian meal request narrows the selection. Only listed allergens are available for filtering.
 - A receipt stores a schedule for placed, accepted at 0.5 minutes, preparing at 2 minutes, out for delivery after preparation and delivered at ETA. Cancellation is available only before preparation. Status derives from stored timestamps, so a restart preserves progress. `TWIGGY_MINUTE_SECONDS` defaults to 60 and can be reduced to 1 in a demo. It is captured when the order is placed.

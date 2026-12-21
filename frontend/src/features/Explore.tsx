@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { menuGroups, selectedOption } from '../lib/menu'
 import Feast from './Feast'
 import {
   ArrowUp,
@@ -441,11 +442,23 @@ export function Gallery() {
   )
 }
 
-function DishRow({ dish: d, expanded = false }: { dish: Dish; expanded?: boolean }) {
+function DishRow({
+  dish,
+  options = [dish],
+  expanded = false,
+}: {
+  dish: Dish
+  options?: Dish[]
+  expanded?: boolean
+}) {
   const { open, add, busy, cart, mutate } = useApp()
+  const [chosen, choose] = useState<string>()
+  const group = useId()
+  const d = selectedOption(options, chosen)
   if (!d?.name) return null
+  const multiple = options.length > 1
   return (
-    <div className="dish">
+    <div className="dish" role="group" aria-label={d.name}>
       <img alt="" loading="lazy" src={pic(d.name)} />
       <div>
         <Button className="dish-title" disabled={expanded} onClick={() => open('dish', { dish: d })}>
@@ -453,12 +466,39 @@ function DishRow({ dish: d, expanded = false }: { dish: Dish; expanded?: boolean
           {d.name}
         </Button>
         <small>
-          {d.restaurant_name} · {d.id} · {d.veg_type}
+          {d.restaurant_name} · {!multiple && d.id + ' · '}
+          {d.veg_type}
           {d.jain_friendly ? ' · Jain' : ''}
         </small>
-        <small>
-          {money(d.price)} · {d.eta_minutes} min · Spice {d.spice_level}/5 · ★ {d.rating}
-        </small>
+        {multiple ? (
+          <fieldset className="dish-options">
+            <legend className="sr">Choose an option for {d.name}</legend>
+            {options.map((option) => (
+              <label key={option.id} className={option.id === d.id ? 'chosen' : ''}>
+                <input
+                  type="radio"
+                  name={group}
+                  value={option.id}
+                  checked={option.id === d.id}
+                  onChange={() => choose(option.id)}
+                />
+                <span>
+                  <strong>{money(option.price)}</strong> · {option.id} ·{' '}
+                  {option.eta_minutes == null ? 'ETA pending' : option.eta_minutes + ' min'}
+                  <small>
+                    Spice {option.spice_level}/5 · ★ {option.rating} · Prep {option.prep_minutes} min
+                    {option.available === false ? ' · Unavailable' : ''}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ) : (
+          <small>
+            {money(d.price)} · {d.eta_minutes == null ? 'ETA pending' : d.eta_minutes + ' min'} ·
+            Spice {d.spice_level}/5 · ★ {d.rating}
+          </small>
+        )}
         <small>
           {d.allergens?.length ? 'Contains ' + d.allergens.join(', ') : 'No allergens listed'}
         </small>
@@ -468,7 +508,12 @@ function DishRow({ dish: d, expanded = false }: { dish: Dish; expanded?: boolean
         )}
       </div>
       <div className="actions">
-        <Button className="outline" disabled={busy || d.available === false} onClick={() => add(d)}>
+        <Button
+          className="outline"
+          aria-description={d.name + ' · ' + d.id + ' · ' + money(d.price)}
+          disabled={busy || d.available === false}
+          onClick={() => add(d)}
+        >
           <Plus />
           Add{d.quantity && d.quantity > 1 ? ' × ' + d.quantity : ''}
         </Button>
@@ -529,9 +574,7 @@ export function SelectionView() {
     )
   if (!menu) return <p>Loading menu…</p>
   const r = menu.restaurant
-  const matches = menu.dishes.filter((d) =>
-    (d.name + ' ' + d.id).toLowerCase().includes(term.trim().toLowerCase()),
-  )
+  const matches = menuGroups(menu.dishes, term)
   return (
     <>
       <h3>
@@ -547,15 +590,10 @@ export function SelectionView() {
         onChange={(e) => query(e.target.value)}
         placeholder="Dish name or ID"
       />
-      {matches.map((d) => (
-        <DishRow dish={d} key={d.id} />
+      {matches.map(({ key, options }) => (
+        <DishRow dish={options[0]} key={key} options={options} />
       ))}
       {!matches.length && <p>No matching dishes.</p>}
-      {menu.dishes.length < 25 && (
-        <p>
-          Partial menu · <Button onClick={() => refresh(retry + 1)}>Refresh</Button>
-        </p>
-      )}
     </>
   )
 }

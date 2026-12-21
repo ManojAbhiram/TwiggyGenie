@@ -1,3 +1,4 @@
+import './menu.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { events, api, session, Failure, money, pic } from '../src/lib/api.ts'

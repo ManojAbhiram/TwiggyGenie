@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from statistics import mean
 
+from ..dish_records import expand_dishes
+
 
 class Oracle:
     def __init__(self, directory: Path):
@@ -16,7 +18,8 @@ class Oracle:
             }
 
         self.restaurants = index("restaurants")
-        self.dishes = index("dishes")
+        self.records = index("dishes")
+        self.dishes = {row["id"]: row for row in expand_dishes(self.records.values())}
         self.intents = index("intents")
         self.points = {}
         for city in {r["city"] for r in self.restaurants.values()}:
