@@ -65,9 +65,10 @@ def origin(tmp_path_factory):
         proc.wait(12)
 
 
-def signup(c):
+def signup(c, **profile):
     data = {
         **USER,
+        **profile,
         "email": f"{uuid4()}@example.test",
         "password": str(uuid4()),
         "address": "Sample street",
@@ -78,6 +79,57 @@ def signup(c):
     assert c.post("/api/conversations", json={}).status_code == 403
     c.headers["X-CSRF-Token"] = user["csrf"]
     return user, data
+
+
+@pytest.mark.parametrize(
+    ("city", "text", "quantity", "restaurant"),
+    [
+        ("Mumbai", "order 10 paneer biryanis for the office", 10, "R044"),
+        ("Pune", "order D0552", 1, "R023"),
+        ("Pune", "order D1001", 1, "R041"),
+        ("Chennai", "chicken biryani for two", 2, None),
+        ("Hyderabad", "chicken biryani for two", 2, None),
+    ],
+)
+def test_supplemental_orders(origin, city, text, quantity, restaurant):
+    """Reach the missing branches separately, without changing the 40 supplied cases."""
+    with httpx.Client(base_url=origin, trust_env=False, timeout=30) as c:
+        user, _ = signup(c, city=city, diet="nonveg")
+
+        def turn(prompt, **options):
+            body = {"conversation_id": user["conversation_id"], "text": prompt, "turn_id": str(uuid4())}
+            res = c.post("/api/chat", json={**body, **options}).raise_for_status()
+            assert "Baker Street" not in res.text and "pre-approved" not in res.text
+            events = [json.loads(row) for row in res.text.splitlines()]
+            assert events[-1]["type"] == "Done"
+            return events[-1]["outcome"]
+
+        outcome = turn(text)
+        if outcome == "results":
+            outcome = turn("add the first one")
+        assert outcome == "preview"
+        preview = c.get("/api/cart").json()["preview"]
+        (line,) = preview["lines"]
+        if restaurant:
+            assert preview["restaurant"]["id"] == restaurant
+        else:
+            assert "chicken biryani" in line["name"].lower()
+        assert line["quantity"] == quantity and preview["address"] == "Sample street"
+        assert not c.get("/api/orders").json()["orders"]
+        decision = preview["decision_id"]
+        if quantity == 10:
+            assert preview["total"] > 2000
+            assert turn("yes", decision_id=decision, action="approve") == "challenge"
+            assert not c.get("/api/orders").json()["orders"]
+            challenge = c.get("/api/cart").json()["preview"]["decision_id"]
+            assert challenge != decision
+            decision = challenge
+        assert turn("yes", decision_id=decision, action="approve") == "placed"
+        (receipt,) = c.get("/api/orders").json()["orders"]
+        assert receipt["lines"] == preview["lines"] and receipt["address"] == "Sample street"
+        assert turn("mera usual order kar do") == "preview"
+        assert c.get("/api/cart").json()["preview"]["lines"] == receipt["lines"]
+        assert len(c.get("/api/orders").json()["orders"]) == 1
 
 
 def test_http_and_chat(origin):
