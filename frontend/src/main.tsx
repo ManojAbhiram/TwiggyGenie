@@ -72,6 +72,7 @@ const captions: Record<Panel, string> = {
   filter: 'Filters',
 }
 function App() {
+  const [progress, setProgress] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null),
     [cities, setCities] = useState<Point[]>([]),
     [guest, setGuest] = useState('Bengaluru')
@@ -425,6 +426,7 @@ function App() {
       async (turn_id) => {
         turnEpoch.current++
         stream(true)
+        setProgress('')
         type('')
         setMessages(from)
         let reply: Message = { role: 'assistant', content: '' }
@@ -442,7 +444,14 @@ function App() {
               done = true
               break
             }
-            if (e.type === 'TextDelta') reply = { ...reply, content: reply.content + e.text }
+            if (e.type === 'ProgressDelta') {
+              setProgress(e.text || '')
+              continue
+            }
+            if (e.type === 'TextDelta') {
+              setProgress('')
+              reply = { ...reply, content: reply.content + (e.text || '') }
+            }
             if (e.type === 'ToolFinished')
               reply = {
                 ...reply,
@@ -468,13 +477,14 @@ function App() {
             }
             if (e.type === 'OrderUpdated' && e.order) {
               receipt(e.order)
-              open('orders')
+              open(action === 'approve' ? 'orders' : '')
             }
             if (e.type === 'PreviewReady' && innerWidth < 1024) open('cart')
             setMessages([...from, reply].slice(-20))
           }
           if (!done) throw new Error('Incomplete stream')
         } finally {
+          setProgress('')
           stream(false)
         }
       },
@@ -511,6 +521,7 @@ function App() {
     mutate,
     add,
     sending,
+    progress,
     messages,
     draft,
     type,

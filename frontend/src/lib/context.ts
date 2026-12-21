@@ -38,6 +38,7 @@ type Workspace = {
   mutate: (params: Params) => Promise<void>
   add: (d: Dish) => void
   sending: boolean
+  progress: string
   messages: Message[]
   draft: string
   type: (s: string) => void

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { menuGroups, selectedOption } from '../lib/menu'
 import Feast from './Feast'
+import { ChatOrder, useVoice } from './Voice'
+import { draftLimit } from '../lib/voice'
 import {
   ArrowUp,
   ChevronDown,
@@ -38,11 +40,25 @@ const hints = [
   { label: 'Quick bites', text: 'Find me a snack within 25 minutes', icon: <Clock /> },
 ]
 export function Assistant() {
-  const { messages, send, sending, busy, profile, ai, open, draft, type, reset, cart, interrupted } =
-    useApp()
+  const {
+    messages,
+    send,
+    sending,
+    busy,
+    profile,
+    ai,
+    open,
+    draft,
+    type,
+    reset,
+    cart,
+    interrupted,
+    progress,
+  } = useApp()
   const input = useRef<HTMLTextAreaElement>(null),
     scroll = useRef<HTMLDivElement>(null)
   const active = messages.length > 0
+  const voice = useVoice(input)
   useEffect(() => {
     const el = scroll.current
     if (el) el.scrollTop = el.scrollHeight
@@ -54,48 +70,53 @@ export function Assistant() {
     return () => window.removeEventListener('resize', resize)
   }, [])
   useEffect(() => {
-    if (!draft && input.current) input.current.style.height = 'auto'
+    if (!input.current) return
+    input.current.style.height = 'auto'
+    if (draft) input.current.style.height = input.current.scrollHeight + 'px'
   }, [draft, active])
   const composer = (
-    <form
-      className="composer"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void send(draft)
-      }}
-    >
-      <Sparkles className="magic" />
-      <textarea
-        ref={input}
-        aria-label="Message Genie"
-        rows={1}
-        maxLength={1800}
-        placeholder={short ? 'Try “Dosa under ₹300”' : 'Try “Find me a spicy veg meal under ₹300”'}
-        value={draft}
-        onChange={(e) => {
-          type(e.target.value)
-          e.target.style.height = 'auto'
-          e.target.style.height = e.target.scrollHeight + 'px'
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault()
-            if (!e.repeat) void send(draft)
-          }
-        }}
-      />
-      <Button
-        type="submit"
-        className="primary submit"
-        disabled={busy || !!interrupted}
-        aria-label="Ask Genie"
-        onClick={() => {
-          if (!draft.trim()) input.current?.focus()
+    <>
+      <form
+        className="composer"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!voice.listening) void send(draft)
         }}
       >
-        {sending ? <LoaderCircle className="spin" /> : <ArrowUp />}
-      </Button>
-    </form>
+        <Sparkles className="magic" />
+        <textarea
+          ref={input}
+          aria-label="Message Genie"
+          rows={1}
+          maxLength={draftLimit}
+          readOnly={voice.listening}
+          placeholder={short ? 'Dosa under ₹300' : 'Try “Spicy veg meal under ₹300”'}
+          value={draft}
+          onChange={(e) => {
+            type(e.target.value)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              if (!e.repeat && !voice.listening) void send(draft)
+            }
+          }}
+        />
+        {voice.button}
+        <Button
+          type="submit"
+          className="primary submit"
+          disabled={busy || !!interrupted || voice.listening}
+          aria-label="Ask Genie"
+          onClick={() => {
+            if (!draft.trim()) input.current?.focus()
+          }}
+        >
+          {sending ? <LoaderCircle className="spin" /> : <ArrowUp />}
+        </Button>
+      </form>
+      {voice.controls}
+    </>
   )
   const meta = profile && (
     <div className="meta">
@@ -128,6 +149,7 @@ export function Assistant() {
               {hints.map((h) => (
                 <Button
                   key={h.label}
+                  disabled={voice.listening}
                   onClick={() => {
                     type(h.text)
                     input.current?.focus()
@@ -141,6 +163,7 @@ export function Assistant() {
           </div>
         </HeroHighlight>
         {meta}
+        <ChatOrder />
       </>
     )
   return (
@@ -173,13 +196,14 @@ export function Assistant() {
         ))}
         {sending && (
           <small>
-            <LoaderCircle className="spin" /> Genie is working…
+            <LoaderCircle className="spin" /> {progress || 'Genie is working…'}
           </small>
         )}
         <span className="sr" role="status">
           {!sending ? messages.at(-1)?.content : ''}
         </span>
       </div>
+      <ChatOrder />
       {cart.preview && (
         <Button className="link" onClick={() => open('cart')}>
           Review {money(cart.total)} in your cart <ArrowUpRight />
