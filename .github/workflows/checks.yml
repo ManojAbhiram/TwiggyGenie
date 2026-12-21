@@ -20,6 +20,10 @@ jobs:
         working-directory: backend
       - run: python -m playwright install --with-deps chromium
       - run: |
+          python frontend/tests/voice.py
+          python frontend/tests/recommendations.py
+          python backend/tests/group_smoke.py
+      - run: |
           python -m alembic upgrade head
           python -m app.seed
           python -m app &
