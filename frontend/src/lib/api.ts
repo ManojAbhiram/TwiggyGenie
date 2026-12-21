@@ -195,7 +195,7 @@ export const pic = (name: string) => {
     dosa: 'dosa|south indian|idli|vada$|upma',
     noodles: 'chinese|noodle|manchurian|kung pao',
     dessert: 'dessert|jamun|custard|chikki|brownie|rasmalai',
-    paneer: 'chilli paneer|paneer butter',
+    paneer: 'chilli paneer|paneer butter|kadai paneer',
     paratha: 'paratha|bhature',
     egg: 'fried rice|jeera rice|lemon rice',
     biryani: 'biryani',

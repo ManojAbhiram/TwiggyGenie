@@ -1,0 +1,121 @@
+.picks {
+  margin: 21px 0 0;
+  min-width: 0;
+  min-height: 116px;
+}
+.picks-head,
+.picks h2,
+.picks-list {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.picks-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.picks h2 {
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+.picks h2 svg,
+.picks a {
+  color: var(--teal);
+}
+.picks .weather-action {
+  font-size: 0.86rem;
+  font-weight: 600;
+  min-height: 34px;
+  color: var(--teal);
+  padding: 0 8px;
+}
+.picks .weather-action[aria-pressed='true'] {
+  background: var(--soft);
+}
+.picks-list {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.picks .pick {
+  text-align: left;
+  justify-content: start;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 9px;
+  background: var(--panel);
+  gap: 10px;
+}
+.picks .pick:hover {
+  border-color: var(--teal);
+  background: var(--soft);
+}
+.pick img {
+  width: 56px;
+  height: 56px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.pick > span {
+  flex: 1;
+  min-width: 0;
+}
+.pick strong,
+.pick small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.38;
+}
+.pick strong {
+  font-size: 0.94rem;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.picks-list {
+  align-items: stretch;
+}
+.pick small {
+  font-weight: 450;
+  font-size: 0.81rem;
+  color: var(--muted);
+}
+.pick small:last-child {
+  color: var(--teal);
+  font-weight: 600;
+}
+.pick svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+@media (max-width: 1170px) {
+  .pick svg {
+    display: none;
+  }
+  .pick img {
+    width: 43px;
+    height: 51px;
+  }
+}
+@media (max-width: 760px) {
+  .picks-list {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 5px;
+  }
+  .picks .pick {
+    flex: 0 0 min(83%, 276px);
+    scroll-snap-align: start;
+  }
+  .picks .pick:focus-visible {
+    outline-offset: -3px;
+  }
+  .picks .weather-action {
+    font-size: 0.8rem;
+  }
+}

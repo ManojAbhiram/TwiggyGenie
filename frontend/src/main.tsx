@@ -42,6 +42,7 @@ import { Gallery, SelectionView, Assistant } from './features/Explore'
 import { Bag, HistoryView, Receipt } from './features/Checkout'
 import { Account, Preferences, Tokens } from './features/Settings'
 import { Group } from './features/Group'
+import { Recommendations } from './features/Recommendations'
 
 const empty: Cart = {
   lines: [],
@@ -574,6 +575,7 @@ function App() {
         <div className={profile ? 'workspace' : 'workspace wide'}>
           <div className="content">
             <Assistant />
+            <Recommendations />
             <Gallery />
           </div>
           {profile && (
