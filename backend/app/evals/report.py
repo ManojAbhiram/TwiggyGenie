@@ -110,6 +110,10 @@ def write_summary(path, run):
         lines.append(
             f"| {arm} | {m['orders']} | {m['clarifications']} | {m['refusals']} | {m['avg_tools']} | {m['mean_ms']} | {m['p95_ms']} | {m['model_calls']} | {m['tokens']} | {cost} |"
         )
+    lines.extend(["", "| Arm | Mean turns to preview | Violations by check |", "|---|---:|---|"])
+    for arm, m in run["metrics"].items():
+        issues = ", ".join(f"{key} ({count})" for key, count in sorted(m["violations"].items()))
+        lines.append(f"| {arm} | {m['avg_steps_to_preview'] or '—'} | {issues or 'None recorded'} |")
     if delta := run.get("agent_minus_baseline"):
         lines.extend(
             [
