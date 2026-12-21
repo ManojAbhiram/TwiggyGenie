@@ -1,0 +1,33 @@
+name: Verify Twiggy Genie
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: npm ci && npm test && npm run build
+        working-directory: frontend
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: backend
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          python -m alembic upgrade head
+          python -m app.seed
+          python -m app &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8077/healthz
+          python ../examples/first_order.py --base-url http://127.0.0.1:8077 --preview
+          python tests/browser_smoke.py
+          python ../frontend/tests/checkout.py
+        working-directory: backend
+      - run: docker build -t twiggy:ci .
