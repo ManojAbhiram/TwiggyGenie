@@ -1,6 +1,6 @@
 # How Twiggy Genie works
 
-One FastAPI process serves the React build, browser API, chat, order stream and MCP endpoint. PostgreSQL is the system of record. Startup imports a fixed catalogue into memory. The only optional network dependency beyond the database is the selected model provider.
+One FastAPI process serves the React build, browser API, chat, order stream and MCP endpoint. PostgreSQL is the system of record. Startup imports a fixed catalogue into memory. Optional external calls include the selected model provider and a city forecast when the user enables weather suggestions.
 
 ```mermaid
 flowchart LR
@@ -25,6 +25,7 @@ flowchart LR
   UI -->|cookie and CSRF| API
   Client -->|bearer| MCP
   Agent -->|optional search and selection| Model
+  API -->|optional city forecast| Weather[Open-Meteo]
   Ops --> Database
   Database -->|load at startup| Menu
 ```
@@ -43,7 +44,7 @@ flowchart LR
 | Table | Responsibility |
 |---|---|
 | `accounts` | Email, Argon2 password hash, optional expiry and JSON state. The state includes profile, preferences, encrypted provider credentials, chat context, recent messages, cart, decisions, usage, action status and order snapshots. |
-| `credentials` | Hashed random credentials, owner, opaque ID, kind, creation and expiry. Browser, linked, test and internal access are separate. |
+| `credentials` | Hashed random credentials, owner, opaque ID, kind, creation and expiry. Browser, linked, test, group and internal access are separate. |
 | `operations` | Owner-scoped request digest, payload fingerprint, time and durable outcome or pending status. |
 | `allowances` | Atomic cumulative admission counters for hosted chat and hosted evaluation. |
 | `restaurants` | Stable ID, city and validated release row. |
@@ -54,6 +55,20 @@ PostgreSQL locks one account row for each operation. The service reads a copy, c
 This layout simplifies concurrent decisions for a small catalogue. Each account's history increases its JSON size. A larger installation should separate order and message history into indexed rows and introduce distributed rate limits before adding workers. Search reads the fixed catalogue in memory, so restart after replacing seed data.
 
 Web sessions last seven days and use an HttpOnly, SameSite Lax cookie with Secure enabled in production. Authenticated browser mutations require a CSRF token. MCP resolves the bearer credential before dispatch and rechecks its validity inside the account transaction. Linked access expires in an hour. Evaluation access expires in 24 hours and cannot select a browser account. Internal agent credentials expire in 50 seconds and are removed after the turn. Chat credentials bind the current conversation and turn. A superseded turn cannot commit a late tool result.
+
+## Sharing one order
+
+The host opens a 30-minute invite from a valid bag before review. The browser receives the secret once, embeds it in a URL fragment and removes the fragment on arrival. The server stores its digest. Guests can read the restaurant menu and add one to five portions per request. Guest responses omit the host's profile, address, cart, previous guests and checkout credentials. An optional nickname is visible to the host.
+
+The group route verifies the token, cart revision, decision version and expiry again under the host's account lock. It applies the normal commerce rules to a copy, then commits only a valid addition and its replay receipt. A rejected addition cannot create an over-budget proposal or change restaurants. A guest retry with the same request ID returns the original result. A host cart or profile change, a new review, revocation or logout closes the invite. The host remains responsible for checking each guest's dietary needs and approving checkout.
+
+## Personalization and speech
+
+The [history helper](backend/app/agent/history.py) counts non-cancelled receipts by exact dish ID and remembers the most recent quantity. A tie prompts the user to choose. A repeat request rechecks eligibility in the current city at current prices. Roman Hindi phrases are normalized before intent parsing. Consent still requires a matching active decision.
+
+The [recommendation endpoint](backend/app/api/recommendations.py) scores eligible dishes using Indian Standard Time, the last 30 receipts and optional weather. It deduplicates size variants and accounts for the current bag total. The weather request sends only the city centre rounded to one decimal place. One lock per city coalesces requests. The cache lasts 20 minutes on success and 90 seconds on failure. A missing, invalid or stale forecast leaves mealtime and history ranking available.
+
+Browser dictation updates an editable draft. Speech playback reads the latest completed reply on demand. The browser may send audio to its speech service. The application receives text when the user submits it. Chat uses `ProgressDelta` for transient activity and `TextDelta` for answer text. Order updates use the same server-sent events in the chat and order views.
 
 ## Choosing a meal and model
 

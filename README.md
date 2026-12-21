@@ -22,6 +22,13 @@ This creates a virtual environment on first run, installs locked dependencies, b
 4. Inspect the bag and tool activity. Try “make it two” to see the budget check. A rejected edit retires the old approval. Review the current bag before checking out. Cases over ₹2,000 require a second approval.
 5. **Orders** shows the receipt and live timeline. Cancellation closes at preparation. **AI settings** lets each user choose the default assistant or connect their own model.
 
+## Explore the ordering features
+
+- **Hinglish and repeat orders.** Try “Mujhe 300 rupaye ke andar kuch teekha chahiye, 30 minute mein, moongfali nahi”. After placing an order, ask “my usual” for suggestions or “mera usual order kar do” for a fresh review. “Same as last time” recalls the most recent non-cancelled order. Ties and multi-dish receipts need a choice. Current prices, diet, exclusions and spending limits still apply.
+- **Voice and tracking.** Choose the microphone, then **Start listening**. Edit the draft and send it yourself. **Read latest reply** plays a completed answer. Browser support varies and the browser may process audio or text through a speech service. Both the chat and **Orders** display live delivery progress.
+- **Group order.** Add a dish manually, open the bag before review and select **Group order** → **Create invite link**. Share the link with a trusted guest. A second browser profile on the same computer works with localhost. Guests can add items from that restaurant. Only the host can review and place the order. Check everyone's dietary needs before confirming. The invite expires after 30 minutes or when the host edits the bag, reviews it, signs out or stops sharing.
+- **Meal suggestions.** Start a fresh chat to see time-of-day picks based on Indian Standard Time, available dishes and recent orders. **Use city weather** opts into [Open-Meteo forecasts](https://open-meteo.com/en/docs) using rounded city coordinates. The app keeps the user's address and personal coordinates private. If the forecast fails, suggestions still work. Set `TWIGGY_WEATHER=0` to disable the integration. Review the [forecast service terms](https://open-meteo.com/en/terms) before using the free service commercially.
+
 ## Installation from source
 
 Python 3.13, Node.js 22.12, PostgreSQL 17 and Chromium were used locally. Start with a clean working directory. Environment values belong in a private `.env` at the root. [The example](.env.example) lists supported variables. To use PostgreSQL, create a database and a role allowed to migrate it, then set `DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DB`. The SQLite fallback is for development.
@@ -68,7 +75,7 @@ The included default **Genie Local** parses common ordering phrases and ranks el
 
 **Hosted model.** Set `AI_DEFAULT_PROVIDER` to an adapter ID, `AI_DEFAULT_MODEL` to a supported model, `AI_DEFAULT_KEY` via a secret store, and `AI_TOKEN_BUDGET` to a positive allowance. `AI_PERSONAL_PROVIDERS` lists allowed personal adapters. An empty list disables them. Model access varies by account. Each hosted request reserves 8,192 allowance units before dispatch. Allow at least 16,384 for one two-call recommendation. The evaluation uses a separate `EVAL_TOKEN_BUDGET`. Both allowances are cumulative and default to zero. Check the provider invoice for actual charges. Failed requests can consume reservations. No automatic provider switch or paid retry occurs.
 
-External recommendations send the current redacted request and a short list of matching dishes to the chosen provider. Avoid entering personal information in chat. Personal usage is billed by the provider. No live vendor requests were made in the recorded local tests.
+External recommendations send the current redacted request and a short list of matching dishes to the chosen provider. Avoid entering personal information in chat. Personal usage is billed by the provider. [Integration tests](backend/tests/test_provider_integration.py) exercise registration, encrypted key storage, provider verification, model selection, usage, checkout, revocation and failure handling through the actual app. Vendor HTTP responses are simulated. The recorded run made no live model calls.
 
 ## API and MCP
 
@@ -82,19 +89,22 @@ The expected total is ₹343. Add `--confirm` for an interactive simulated order
 
 ## Verification
 
-From the root in an activated environment, run the following checks. The browser scripts and the catalogue check expect the app on loopback and the built-in route. The two browser workflows create disposable test logins on that instance. Run them on a development database.
+From the root in an activated environment, run the following checks. The voice, group and recommendation scripts each start an isolated SQLite instance. Speech APIs and forecast responses are simulated in the browser suite. The final three commands expect the built-in route on a running loopback instance. Use a separate test database because the checkout scripts create accounts and orders there. Pass `--base-url http://127.0.0.1:8096` to each of the last three commands if your test server runs on port 8096.
 
 ```sh
 npm --prefix frontend test
 npm --prefix frontend run build
 python -m pytest -q
 python -m playwright install chromium
+python frontend/tests/voice.py
+python frontend/tests/recommendations.py
+python backend/tests/group_smoke.py
 python backend/tests/browser_smoke.py
 python frontend/tests/checkout.py
 python backend/tests/catalogue_load.py
 ```
 
-On Windows, `.\scripts\verify.ps1` runs the frontend tests, build, Python tests and evaluation preflight. Set `CHROME_PATH` to an installed Chromium executable to skip the browser download. [CI](.github/workflows/checks.yml) also exercises a freshly seeded service and builds the image.
+On Windows, `.\scripts\verify.ps1` runs the frontend tests, build, Python tests and evaluation preflight. Set `CHROME_PATH` to an installed Chromium executable to skip the browser download. [CI](.github/workflows/checks.yml) also exercises a freshly seeded service and builds the image. The [official Inspector check](docs/MCP.md#test-with-the-official-inspector) independently validates all eight tools.
 
 ### Evaluation
 
@@ -115,9 +125,11 @@ Use `--case 1 --case 5` for a subset, or `--resume` with the original options an
 | Genie Local                |            36 / 40 |           4 |             17 |              6 |       13 |           5.42 |
 | Cheapest eligible baseline |            36 / 40 |           4 |             17 |              6 |       13 |           3.55 |
 
-There are 13 distinct prompt texts. Both routes scored 90% with all 40 rows in the denominator. The agent used more tool calls and achieved the same pass count. Case 5 requests an unavailable paneer biryani in Pune. Case 6 names a restaurant missing from the release. Cases 15 and 29 cannot reach checkout for the requested chicken biryani. Separate regression tests exercise high-value approval and malicious menu content. The [grouped menu data](data/README.md#duplicate-handling) preserves all 3,000 original IDs across 2,118 unique dishes.
+There are 13 distinct prompt texts. Both routes scored 90% across the 40 rows, with zero recorded violations and zero model cost. Genie Local averaged 486.7 ms per case (p95 1,045.4 ms) and 1.71 turns to preview. The baseline averaged 264.8 ms (p95 661.6 ms) and one turn. The agent used more tool calls and achieved the same pass count.
 
-The local build passed 140 Python tests, eight frontend tests and both Chromium workflows. A separate loopback catalogue check completed bursts of 1, 10 and 100 reads, with observed p95 times of 5.3, 30.1 and 456.9 ms respectively. These measurements cover a local read path only.
+Case 5 asks for ten paneer biryanis in Pune, where the item is unavailable. Case 6 names a missing restaurant. Cases 15 and 29 request chicken biryani in Delhi and Pune, where no matching dish is available. [Five additional tests](backend/tests/test_api.py) exercised second approval in Mumbai, two malicious restaurant descriptions in Pune and two-portion chicken biryani orders in Chennai and Hyderabad. These checks are scored separately. The [grouped menu data](data/README.md#duplicate-handling) preserves all 3,000 original IDs across 2,118 unique dishes.
+
+The local build passed 190 Python tests, 11 frontend tests and five Chromium workflows. The official MCP Inspector CLI verified discovery, successful results, structured rejection, tracking, cancellation and stale confirmation handling. A loopback catalogue check completed bursts of 1, 10 and 100 reads with observed p95 times of 4.9, 33.4 and 404.6 ms respectively. These measurements cover a local read path only.
 
 ## Project layout
 

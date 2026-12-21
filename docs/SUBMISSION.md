@@ -2,9 +2,9 @@
 
 ## Three-line draft
 
-Twiggy Genie lets users discover meals and place, track or cancel simulated orders through React chat or eight MCP tools.
-One Python monolith shares the cart and checks diet, allergens, budget and approvals. Genie Local passed 36 of 40 cases, with four scenarios unavailable in the catalogue.
-Next I would verify live model performance, expand the missing test scenarios and improve natural-language coverage.
+Twiggy Genie handles English and Hinglish meal requests, shared bags, voice input and live simulated delivery updates.
+One Python monolith enforces the same checkout rules for React and eight MCP tools. Genie Local passed 36 of 40 cases, with four scenarios unavailable in the catalogue.
+Next I would measure live provider performance and test more accents and mixed-language requests.
 
 ## Walkthrough
 
@@ -15,9 +15,12 @@ Next I would verify live model performance, expand the missing test scenarios an
 5. Open **AI settings**. Explain which model receives the redacted request, who pays for it, and why a successful test is needed before applying a personal key. Demonstrate live providers only with approved credentials.
 6. Show [the evaluation](../reports/local.md). Explain the duplicate prompt texts and why four cases stayed outside the pass count. A regression to discuss is selecting a suggested dish by ID after specifying an allergen and budget. The follow-up now preserves those restrictions, including through a quantity edit.
 
+7. Start a new chat and ask for “my usual” after a non-cancelled order. Show the editable microphone draft and read a reply aloud in a supported browser. Switch on city weather from the home screen.
+8. Add a dish manually and open **Group order** before reviewing. Open the invite in a second browser profile, add another eligible dish, then stop sharing and review as the host.
+
 ## Before sharing links
 
-- [ ] Publish the reviewed source to a fresh public repository. Check that no private environment files, user data or generated keys are present.
+- [ ] Verify the [source repository](https://github.com/ManojAbhiram/TwiggyGenie) at the intended revision. Check that no private environment files, user data or generated keys are present.
 - [ ] Deploy the same revision to an HTTPS origin with PostgreSQL and a stable encryption key. Confirm the public health check and first order from a private browser.
 - [ ] Fund and verify the intended default model. Test a second provider, credential rotation, deletion and a provider failure. Repeat a checkout with a changed cart. Record actual vendor results in the provider matrix.
 - [ ] Test the public MCP URL using the SDK example on a separate machine. Recheck that the test-token response, all eight tools, confirmation and order tracking work across the proxy.
