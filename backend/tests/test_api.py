@@ -1,0 +1,291 @@
+"""Black box API + official MCP on a new disposable database and loopback port."""
+
+import asyncio
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+import httpx2
+import pytest
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+ROOT = Path(__file__).resolve().parents[1]
+USER = {"city": "Bengaluru", "diet": "veg", "allergens": []}
+
+
+@pytest.fixture(scope="module")
+def origin(tmp_path_factory):
+    temp = tmp_path_factory.mktemp("service")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    base = f"http://127.0.0.1:{port}"
+    env = {
+        **os.environ,
+        "DATABASE_URL": "sqlite+aiosqlite:///" + (temp / "tests.sqlite").as_posix(),
+        "PORT": str(port),
+        "HOST": "127.0.0.1",
+        "APP_ENV": "test",
+        "PUBLIC_URL": "",
+        "AI_DEFAULT_PROVIDER": "builtin",
+        "AI_DEFAULT_KEY": "",
+        "AI_ENCRYPTION_KEY": "",
+        "TWIGGY_MINUTE_SECONDS": "60",
+    }
+
+    def command(*args):
+        return subprocess.run([sys.executable, "-m", *args], cwd=ROOT, env=env, check=True)
+
+    command("alembic", "upgrade", "head")
+    for _ in range(2):
+        command("app.seed")
+    proc = subprocess.Popen([sys.executable, "-m", "app"], env=env, cwd=ROOT)
+    try:
+        for _ in range(160):
+            if proc.poll() is not None:
+                pytest.fail("Server failed during startup.")
+            try:
+                if httpx.get(base + "/healthz", trust_env=False).status_code == 200:
+                    break
+            except httpx.TransportError:
+                time.sleep(0.25)
+        else:
+            pytest.fail("Health check timed out")
+        yield base
+    finally:
+        proc.terminate()
+        proc.wait(12)
+
+
+def signup(c):
+    data = {
+        **USER,
+        "email": f"{uuid4()}@example.test",
+        "password": str(uuid4()),
+        "address": "Sample street",
+    }
+    response = c.post("/api/auth/register", json=data)
+    assert response.status_code == 200, response.text
+    user = response.json()
+    assert c.post("/api/conversations", json={}).status_code == 403
+    c.headers["X-CSRF-Token"] = user["csrf"]
+    return user, data
+
+
+def test_http_and_chat(origin):
+    with httpx.Client(base_url=origin, trust_env=False, timeout=30) as c:
+        assert c.get("/api/profile").status_code == 401
+        assert c.post("/mcp", json={}).status_code == 401
+        assert c.post("/api/eval/token", json={"city": "Moon"}).status_code == 422
+        assert c.post("/api/eval/token", content=b"x" * 65537).status_code == 413
+        assert c.get("/api/restaurants?city=Bengaluru&query=dosa").json()["restaurants"]
+        me, creds = signup(c)
+        cid = me["conversation_id"]
+
+        def chat(text, **args):
+            res = c.post(
+                "/api/chat", json={"conversation_id": cid, "turn_id": str(uuid4()), "text": text, **args}
+            )
+            assert res.status_code == 200, res.text
+            data = [json.loads(l) for l in res.text.splitlines()]
+            assert data[-1]["type"] == "Done", data[-1]
+            return data
+
+        stream = chat(
+            "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"
+        )
+        assert stream[-1]["outcome"] == "preview", stream
+        p = c.get("/api/cart").json()["preview"]
+        assert p["total"] < 300 and p["eta_minutes"] <= 30
+        assert not c.get("/api/orders").json()["orders"]
+        assert chat("yes")[-1]["outcome"] == "clarify"
+        assert chat("yes", decision_id=p["decision_id"], action="approve")[-1]["outcome"] == "placed"
+        order = c.get("/api/orders").json()["orders"][0]
+        assert order["total"] == p["total"]
+        assert c.get("/api/order-actions/" + p["action_id"]).json()["order_id"] == order["order_id"]
+        assert (
+            c.post(f"/api/orders/{order['order_id']}/cancel", json={"request_id": str(uuid4())}).json()[
+                "status"
+            ]
+            == "CANCELLED"
+        )
+        assert c.get("/api/conversations/" + cid).json()["messages"]
+        assert c.post("/api/auth/logout").status_code == 200
+        assert c.get("/api/cart").status_code == 401
+        assert (
+            c.post("/api/auth/login", json={k: creds[k] for k in ("email", "password")}).status_code
+            == 200
+        )
+        assert len(c.get("/api/orders").json()["orders"]) == 1
+
+
+def test_recover_chat_and_guest_browsing(origin):
+    with httpx.Client(base_url=origin, trust_env=False, timeout=25) as c:
+        c.cookies.set("twiggy_session", "expired")
+        assert c.get("/api/restaurants").json()["restaurants"]
+        assert c.get("/api/cart").status_code == 401
+        c.cookies.clear()
+        user, _ = signup(c)
+        cid = user["conversation_id"]
+        turn = {"conversation_id": cid, "turn_id": str(uuid4()), "text": "order a masala dosa"}
+        first = c.post("/api/chat", json=turn)
+        assert json.loads(first.text.splitlines()[-1])["outcome"] == "preview"
+        before = c.get("/api/cart").json()
+        replay = c.post("/api/chat", json=turn)
+        end = json.loads(replay.text.splitlines()[-1])
+        assert end["replayed"] and end["outcome"] == "preview"
+        assert end["preview"]["action_id"] == before["preview"]["action_id"]
+        assert len(c.get("/api/conversations/" + cid).json()["messages"]) == 2
+        assert c.get("/api/cart").json() == before
+        conflict = c.post("/api/chat", json={**turn, "text": "order two dosas"})
+        assert conflict.json()["code"] == "REQUEST_CONFLICT"
+
+
+@pytest.mark.parametrize("version", ["2025-03-26", "2025-11-25"])
+def test_mcp_http_versions(origin, version):
+    with httpx.Client(base_url=origin, trust_env=False, timeout=20) as c:
+        schema = c.get("/api/mcp/tools").json()["tools"]
+        auth = c.post("/api/eval/token", json=USER).json()
+        assert list(auth) == ["token"]
+        c.headers.update(
+            {
+                "Authorization": "Bearer " + auth["token"],
+                "Accept": "application/json, text/event-stream",
+            }
+        )
+
+        def rpc(num, method, **params):
+            res = c.post("/mcp", json={"jsonrpc": "2.0", "id": num, "method": method, "params": params})
+            assert res.status_code == 200, res.text
+            return res.json()["result"]
+
+        response = rpc(
+            1,
+            "initialize",
+            protocolVersion=version,
+            capabilities={},
+            clientInfo={"name": "tests", "version": "1.0"},
+        )
+        assert response["protocolVersion"] == version
+        c.headers["MCP-Protocol-Version"] = version
+        assert c.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"}).is_success
+        assert rpc(2, "tools/list")["tools"] == schema
+        menu = rpc(3, "tools/call", name="get_menu", arguments={"restaurant_id": "R001"})
+        assert len(menu["structuredContent"]["dishes"]) == 25
+
+
+async def test_mcp_linked_and_replay(origin):
+    with httpx.Client(base_url=origin, trust_env=False, timeout=20) as c:
+        signup(c)
+        token = c.post("/api/me/mcp-tokens").json()
+        assert token["token"] not in c.get("/api/me/mcp-tokens").text
+        headers = {"Authorization": "Bearer " + token["token"]}
+        async with (
+            httpx2.AsyncClient(headers=headers, trust_env=False) as remote,
+            streamable_http_client(origin + "/mcp", http_client=remote) as streams,
+            ClientSession(*streams) as mcp,
+        ):
+            await mcp.initialize()
+            tools = (await mcp.list_tools()).tools
+            assert len(tools) == 8 and all(t.output_schema for t in tools)
+            for did in ("D0001", "D0004"):
+                payload = {
+                    "dish_id": did,
+                    "quantity": 5 if did == "D0001" else 1,
+                    "request_id": str(uuid4()),
+                }
+                for _ in range(2):
+                    result = await mcp.call_tool("add_to_cart", payload)
+                    assert not result.is_error
+            assert c.get("/api/cart").json()["total"] == 2001
+            review = (await mcp.call_tool("preview_order", {})).structured_content
+            assert (await mcp.call_tool("add_to_cart", {"dish_id": "D0002"})).is_error
+            assert (
+                await mcp.call_tool("place_order", {"confirmation_id": review["confirmation_id"]})
+            ).is_error
+            data = (await mcp.call_tool("preview_order", {})).structured_content
+            first = {"confirmation_id": data["confirmation_id"], "request_id": str(uuid4())}
+            challenge = (await mcp.call_tool("place_order", first)).structured_content
+            assert challenge["status"] == "awaiting_second_approval"
+            assert (await mcp.call_tool("place_order", first)).structured_content == challenge
+            assert not c.get("/api/orders").json()["orders"]
+
+            async def final():
+                reply = await mcp.call_tool(
+                    "place_order",
+                    {
+                        "confirmation_id": data["confirmation_id"],
+                        "challenge_id": challenge["challenge_id"],
+                    },
+                )
+                return reply.is_error
+
+            assert sorted(await asyncio.gather(final(), final())) == [False, True]
+        oid = c.get("/api/orders").json()["orders"][0]["order_id"]
+        with httpx.Client(base_url=origin, trust_env=False) as other:
+            signup(other)
+            assert other.get("/api/orders/" + oid).status_code == 404
+            assert other.get("/api/requests/" + first["request_id"]).json()["status"] == "unknown"
+        assert c.delete("/api/me/mcp-tokens/" + token["id"]).status_code == 200
+        assert c.post("/mcp", headers=headers, json={}).status_code == 401
+
+
+def test_external_client_without_interactive_approval(origin):
+    command = [
+        sys.executable,
+        str(ROOT.parent / "examples" / "first_order.py"),
+        "--base-url",
+        origin,
+        "--preview",
+        "--confirm",
+    ]
+    for options in ({"stdin": subprocess.DEVNULL}, {"input": b"yes\n"}):
+        result = subprocess.run(command, check=False, capture_output=True, timeout=30, **options)
+        assert result.returncode == 2, result.stderr
+        assert b"Declined" in result.stderr
+
+
+def test_profile_and_configuration(origin):
+    with httpx.Client(base_url=origin, trust_env=False) as c:
+        signup(c)
+
+        def add(**args):
+            return c.post(
+                "/api/cart/actions", json={"tool": "add_to_cart", "request_id": str(uuid4()), **args}
+            )
+
+        assert add(dish_id="D0001").json()["total"] == 343
+        assert c.patch("/api/profile", json={"budget": 300}).status_code == 200
+        assert c.get("/api/cart").json()["warnings"]
+        assert (
+            add(dish_id="D0001", operation="set", quantity=2, expected_revision=1).json()["code"]
+            == "STALE_CART"
+        )
+        prefs = c.get("/api/me/ai").json()
+        assert len(prefs["providers"]) == 6
+        key = str(uuid4())
+        res = c.put("/api/me/ai/connections/openai", json={"revision": prefs["revision"], "key": key})
+        assert res.status_code == 200 and key not in res.text
+        assert (
+            c.patch(
+                "/api/me/ai",
+                json={
+                    "revision": res.json()["revision"],
+                    "mode": "personal",
+                    "provider": "openai",
+                    "model": "test",
+                },
+            ).status_code
+            == 409
+        )
+        assert (
+            c.delete("/api/me/ai/connections/openai?revision=" + str(res.json()["revision"])).status_code
+            == 200
+        )
