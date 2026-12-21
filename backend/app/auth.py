@@ -215,6 +215,10 @@ async def logout(uid: User, request: Request, response: Response):
         await conn.execute(
             delete(db.tokens).where(db.tokens.c.digest == db.digest(request.cookies[cookie]))
         )
+        if state.pop("group", None):
+            await conn.execute(
+                delete(db.tokens).where(db.tokens.c.kind == "group", db.tokens.c.owner == uid)
+            )
         state["turn_id"] = None
         invalidate(state)
     response.delete_cookie(cookie, path="/")

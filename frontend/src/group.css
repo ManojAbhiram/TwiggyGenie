@@ -1,0 +1,87 @@
+.group-order {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.group-order > small {
+  margin-block: 10px;
+}
+.group-heading,
+.group-dish,
+.group-controls,
+.group-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.group-heading {
+  background: var(--hero);
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 16px;
+}
+.group-heading > svg {
+  color: var(--teal);
+  width: 26px;
+  height: 26px;
+}
+.group-heading small {
+  margin-top: 5px;
+}
+.group-heading small svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+}
+.group-note,
+.group-added {
+  background: var(--subtle);
+  border-radius: 12px;
+  padding: 12px;
+}
+.group-note svg,
+.group-controls button {
+  color: var(--teal);
+}
+.group-added {
+  margin-block: 16px;
+  max-height: 168px;
+  overflow: auto;
+}
+.group-added .row + .row {
+  font-size: 13px;
+  margin-top: 8px;
+  align-items: flex-start;
+}
+.group-added .row span:last-child {
+  flex-shrink: 0;
+}
+.group-item {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.group-dish img {
+  border-radius: 12px;
+}
+.group-controls {
+  margin-top: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.group-controls select {
+  width: auto;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-inline: 8px;
+  color: var(--ink);
+  background: var(--panel);
+}
+@media (max-width: 420px) {
+  .group-controls > * {
+    flex: 1 0 auto;
+  }
+  .group-controls .outline {
+    padding-inline: 8px;
+  }
+}

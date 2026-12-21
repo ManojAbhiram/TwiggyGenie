@@ -13,6 +13,7 @@ export type Panel =
   | 'nav'
   | 'tokens'
   | 'filter'
+  | 'group'
 export type Selection = { dish?: Dish; menu?: string; term?: string }
 type Workspace = {
   cities: Point[]

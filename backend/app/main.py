@@ -14,7 +14,7 @@ from starlette.routing import Route
 
 from . import auth, db, seed
 from .agent import settings
-from .api import chat, commerce
+from .api import chat, commerce, groups
 from .errors import Problem
 from .mcp_server import server
 
@@ -107,7 +107,7 @@ class Boundary:
 
 
 app.add_middleware(Boundary)
-for mod in [auth, commerce, settings, chat]:
+for mod in [auth, commerce, settings, chat, groups]:
     app.include_router(mod.router)
 
 

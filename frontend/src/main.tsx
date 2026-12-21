@@ -41,6 +41,7 @@ import { Navbar } from './components/ui/layout'
 import { Gallery, SelectionView, Assistant } from './features/Explore'
 import { Bag, HistoryView, Receipt } from './features/Checkout'
 import { Account, Preferences, Tokens } from './features/Settings'
+import { Group } from './features/Group'
 
 const empty: Cart = {
   lines: [],
@@ -70,8 +71,10 @@ const captions: Record<Panel, string> = {
   orders: 'Orders',
   nav: 'Menu',
   filter: 'Filters',
+  group: 'Group order',
 }
 function App() {
+  const [invite, setInvite] = useState('')
   const [progress, setProgress] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null),
     [cities, setCities] = useState<Point[]>([]),
@@ -103,6 +106,7 @@ function App() {
   }
   const city = profile?.city || guest
   function open(to: Panel, selection?: Selection) {
+    if (to !== 'group') setInvite('')
     if (selection) select(selection)
     if (!current.current && ['orders', 'ai', 'tokens', 'account'].includes(to)) {
       after.current = to
@@ -229,6 +233,18 @@ function App() {
       account(null)
       notify('Session expired. Please sign in again.')
     }
+    const joinGroup = () => {
+      if (!window.location.hash.startsWith('#group=')) return false
+      const value = window.location.hash.slice(7)
+      history.replaceState(null, '', '/')
+      if (!/^[\w-]{48}$/.test(value)) {
+        notify('This group invite looks incomplete. Ask the host for a new link.')
+        return true
+      }
+      setInvite(value)
+      setPanel('group')
+      return true
+    }
     window.addEventListener('expired', expire)
     api<{ cities: Point[] }>('/cities')
       .then((r) => setCities(r.cities))
@@ -240,11 +256,16 @@ function App() {
       })
       .finally(() => {
         init(true)
+        window.addEventListener('hashchange', joinGroup)
+        if (joinGroup()) return
         const path = window.location.pathname
         if (route[path] || path.startsWith('/orders/')) open(route[path] || 'orders')
         if (path !== '/') history.replaceState(null, '', '/')
       })
-    return () => window.removeEventListener('expired', expire)
+    return () => {
+      window.removeEventListener('expired', expire)
+      window.removeEventListener('hashchange', joinGroup)
+    }
   }, [])
   useEffect(() => {
     if (!profile) return
@@ -275,13 +296,13 @@ function App() {
       if (!lock.current && document.visibilityState === 'visible')
         reload().catch((e) => notify(errorText(e)))
     }
-    const timer = setInterval(poll, 18000)
+    const timer = setInterval(poll, panel === 'group' ? 4000 : 18000)
     window.addEventListener('focus', poll)
     return () => {
       window.removeEventListener('focus', poll)
       clearInterval(timer)
     }
-  }, [profile, cart])
+  }, [profile, cart, panel])
   useEffect(() => {
     if (!order || ['CANCELLED', 'DELIVERED'].includes(order.status)) return
     const s = new EventSource('/api/orders/' + order.order_id + '/events')
@@ -581,6 +602,8 @@ function App() {
           )}
           {panel === 'cart' ? (
             <Bag />
+          ) : panel === 'group' ? (
+            <Group invite={invite} />
           ) : panel === 'orders' ? (
             <HistoryView />
           ) : panel === 'nav' ? (

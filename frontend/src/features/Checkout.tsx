@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Trash2,
   Truck,
+  Users,
 } from 'lucide-react'
 import { StatefulButton as Button } from '../components/ui/controls'
 import { BentoGridItem } from '../components/ui/layout'
@@ -183,6 +184,15 @@ export function Bag() {
       {!!cart.warnings.length && <p className="problem">{cart.warnings.join(' · ')}</p>}
       {profile && cart.lines.length > 0 && (
         <>
+          {!decision && (
+            <Button
+              className="outline block"
+              disabled={pending || !!cart.warnings.length}
+              onClick={() => open('group')}
+            >
+              <Users size={17} /> Group order
+            </Button>
+          )}
           <div className="compact">
             <MapPin />
             {review?.address || profile.address || 'Select delivery point'}
