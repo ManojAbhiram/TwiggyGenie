@@ -44,3 +44,60 @@ jobs:
           retention-days: 14
       - name: Verify the container build
         run: docker build -t twiggy:ci .
+
+  deploy:
+    needs: checks
+    if: >-
+      needs.checks.result == 'success' &&
+      github.event_name == 'push' && !github.event.deleted &&
+      github.repository == 'ManojAbhiram/TwiggyGenie' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://twiggygenie-abhiram.run.place
+    env:
+      RELEASE_SHA: ${{ github.sha }}
+    steps:
+      # The VM verifies this active job and its successful checks via the GitHub API.
+      # It pulls the exact main commit without accepting inbound SSH from runners.
+      - name: Confirm the tested commit is still the head of main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == 'ManojAbhiram/TwiggyGenie' && "$GITHUB_REF" == 'refs/heads/main' ]]
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main" != "$RELEASE_SHA" ]]; then
+            echo "::error::The tested commit is no longer the head of main."
+            exit 1
+          fi
+
+      - name: Wait for the tested release and verify public endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          site='https://twiggygenie-abhiram.run.place'
+          health="$RUNNER_TEMP/healthz.json"
+          probe() {
+            local code
+            code=$(curl --silent --show-error --fail --connect-timeout 5 --max-time 10 \
+              --header 'Cache-Control: no-cache' --output "${2:-/dev/null}" \
+              --write-out '%{http_code}' "$site$1") || return 1
+            [[ "$code" == 200 ]]
+          }
+          while (( SECONDS < 1200 )); do
+            if probe /healthz "$health" &&
+              jq -e --arg sha "$RELEASE_SHA" \
+                '.status == "ok" and .cities == 6 and .release == $sha' "$health" >/dev/null 2>&1 &&
+              probe / && probe /api/auth/options "$RUNNER_TEMP/options.json" &&
+              jq -e '.mail and .google and .idle_seconds == 600' "$RUNNER_TEMP/options.json" >/dev/null; then
+              echo "Verified production release $RELEASE_SHA."
+              exit 0
+            fi
+            echo "Waiting for production release $RELEASE_SHA ($SECONDS seconds elapsed)."
+            sleep 15
+          done
+          echo "::error::Production did not serve the expected release and endpoints within 20 minutes."
+          exit 1
