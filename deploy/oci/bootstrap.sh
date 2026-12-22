@@ -50,7 +50,15 @@ if [[ ! -e .env ]]; then
         mv .env.new .env
     )
 fi
-grep -Fxq "PUBLIC_URL=https://$ip" .env || { echo "Review PUBLIC_URL before changing the public IP."; exit 1; }
+host=$(sed -n 's|^PUBLIC_URL=https://||p' .env)
+if [[ "$host" != "$ip" ]]; then
+    # Preserve the domain, redirects and renewal configuration from domain.sh.
+    if ! grep -Fxq "    server_name $host;" "$root/tls.conf" ||
+       [[ $(getent ahostsv4 "$host" | awk '{print $1}' | sort -u) != "$ip" ]]; then
+        echo "Review PUBLIC_URL and DNS before updating this host."
+        exit 1
+    fi
+fi
 
 # Add two host rules without flushing OCI's existing storage and metadata protections.
 cat >/etc/systemd/system/twiggy-web.service <<'UNIT'
@@ -68,8 +76,9 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now twiggy-web.service
-install -d -m 0755 /var/www/acme
-cat > /etc/nginx/sites-available/twiggy <<'HTTP'
+if [[ "$host" == "$ip" ]]; then
+    install -d -m 0755 /var/www/acme
+    cat > /etc/nginx/sites-available/twiggy <<'HTTP'
 server {
     listen 80 default_server;
     server_name __IP__;
@@ -78,16 +87,16 @@ server {
     location / { return 308 https://__IP__$request_uri; }
 }
 HTTP
-sed -i "s/__IP__/$ip/g" /etc/nginx/sites-available/twiggy
-ln -sfn /etc/nginx/sites-available/twiggy /etc/nginx/sites-enabled/default
-nginx -t
-systemctl enable --now nginx
-systemctl reload nginx
+    sed -i "s/__IP__/$ip/g" /etc/nginx/sites-available/twiggy
+    ln -sfn /etc/nginx/sites-available/twiggy /etc/nginx/sites-enabled/default
+    nginx -t
+    systemctl enable --now nginx
+    systemctl reload nginx
 
-# Obtain a trusted certificate directly for the IPv4 address. Renew every few days.
-python3 -m venv "$root/acme"
-retry "$root/acme/bin/pip" install --disable-pip-version-check 'certbot>=5.4,<7'
-cat > "$root/tls.conf" <<'HTTPS'
+    # Obtain a trusted certificate directly for the IPv4 address. Renew every few days.
+    python3 -m venv "$root/acme"
+    retry "$root/acme/bin/pip" install --disable-pip-version-check 'certbot>=5.4,<7'
+    cat > "$root/tls.conf" <<'HTTPS'
 server {
     listen 443 ssl default_server;
     server_name __IP__;
@@ -110,8 +119,8 @@ server {
     }
 }
 HTTPS
-sed -i "s/__IP__/$ip/g" "$root/tls.conf"
-cat > /etc/systemd/system/twiggy-cert.service <<UNIT
+    sed -i "s/__IP__/$ip/g" "$root/tls.conf"
+    cat > /etc/systemd/system/twiggy-cert.service <<UNIT
 [Unit]
 Description=Issue or renew the public IP certificate for Twiggy Genie
 After=network-online.target nginx.service
@@ -124,9 +133,9 @@ ExecStartPost=/usr/bin/install -m 0644 $root/tls.conf /etc/nginx/sites-enabled/t
 ExecStartPost=/usr/sbin/nginx -t
 ExecStartPost=/usr/bin/systemctl reload nginx
 UNIT
-cat > /etc/systemd/system/twiggy-cert.timer <<'UNIT'
+    cat > /etc/systemd/system/twiggy-cert.timer <<'UNIT'
 [Unit]
-Description=Check for Twiggy Genie IP certificate renewal every six hours
+Description=Check Twiggy Genie certificates for renewal every six hours
 
 [Timer]
 OnCalendar=*-*-* 00,06,12,18:00:00
@@ -136,9 +145,10 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
-systemctl daemon-reload
-systemctl enable --now twiggy-cert.timer
-systemctl start --no-block twiggy-cert.service
+    systemctl daemon-reload
+    systemctl enable --now twiggy-cert.timer
+    systemctl start --no-block twiggy-cert.service
+fi
 
 if [[ ! -d "src-$release" ]]; then
     curl -fsSL --retry 5 --max-time 180 -o source.tar.gz \
@@ -177,8 +187,8 @@ export COMPOSE_PROJECT_NAME=twiggygenie
 export COMPOSE_PARALLEL_LIMIT=1
 retry docker compose up -d --build --wait --wait-timeout 300
 curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8077/healthz
-if ! curl -fsS --connect-to "$ip:443:127.0.0.1:443" "https://$ip/healthz"; then
+if ! curl -fsS --connect-to "$host:443:127.0.0.1:443" "https://$host/healthz"; then
     systemctl start twiggy-cert.service
-    curl -fsS --retry 6 --retry-connrefused --connect-to "$ip:443:127.0.0.1:443" "https://$ip/healthz"
+    curl -fsS --retry 6 --retry-connrefused --connect-to "$host:443:127.0.0.1:443" "https://$host/healthz"
 fi
-echo "Twiggy Genie started on https://$ip"
+echo "Twiggy Genie started on https://$host"
