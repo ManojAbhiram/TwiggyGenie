@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "test": "node --experimental-transform-types --test tests/api.test.mjs",
+    "format:check": "prettier --check src tests/*.mjs package.json tsconfig.json index.html vite.config.ts",
     "format": "prettier --write src tests/*.mjs package.json tsconfig.json index.html vite.config.ts"
   },
   "dependencies": {

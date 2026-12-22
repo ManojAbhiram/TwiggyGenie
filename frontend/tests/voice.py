@@ -4,6 +4,7 @@ This test boots a disposable SQLite instance. The browser's speech APIs are
 stubbed. Chat, checkout, SSE and the one-second-per-minute simulator are real.
 """
 
+import asyncio
 import os
 import socket
 import subprocess
@@ -28,7 +29,13 @@ def serve():
 
     port = int(os.environ["PORT"])
     server = uvicorn.Server(
-        uvicorn.Config("app.main:app", host="127.0.0.1", port=port, access_log=False)
+        uvicorn.Config(
+            "app.main:app",
+            host="127.0.0.1",
+            port=port,
+            access_log=False,
+            timeout_graceful_shutdown=5,
+        )
     )
 
     def stop():
@@ -36,7 +43,10 @@ def serve():
         server.should_exit = True
 
     Thread(target=stop, daemon=True).start()
-    server.run()
+    # Match the application launcher. On Windows a browser closing an SSE
+    # connection can otherwise strand a Proactor transport during shutdown.
+    loop = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    asyncio.run(server.serve(), loop_factory=loop)
 
 
 @contextmanager

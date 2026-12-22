@@ -1,37 +1,46 @@
 name: Verify Twiggy Genie
 on: [push, pull_request]
+
 permissions:
   contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: npm ci && npm test && npm run build
-        working-directory: frontend
-      - run: pip install -r backend/requirements-dev.txt
-      - run: python -m pytest -q
-        working-directory: backend
-      - run: python -m playwright install --with-deps chromium
-      - run: |
-          python frontend/tests/voice.py
-          python frontend/tests/recommendations.py
-          python backend/tests/group_smoke.py
-      - run: |
-          python -m alembic upgrade head
-          python -m app.seed
-          python -m app &
-          pid=$!
-          trap 'kill "$pid"' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8077/healthz
-          python ../examples/first_order.py --base-url http://127.0.0.1:8077 --preview
-          python tests/browser_smoke.py
-          python ../frontend/tests/checkout.py
-        working-directory: backend
-      - run: docker build -t twiggy:ci .
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install locked application dependencies
+        run: |
+          npm ci --prefix frontend
+          python -m pip install -r backend/requirements-dev.txt
+      - name: Install browser and independent MCP client
+        run: |
+          python -m playwright install --with-deps chromium
+          npm install --prefix .local/inspector --no-audit --no-fund --save-exact node@24.24.0 @modelcontextprotocol/inspector@2.20.0
+      - name: Check code, exercise the storefront and MCP, and evaluate both routes
+        run: python scripts/verify.py --full --inspector
+      - name: Save evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation
+          path: artifacts/check-*/local.*
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Verify the container build
+        run: docker build -t twiggy:ci .

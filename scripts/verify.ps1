@@ -1,15 +1,14 @@
-$ErrorActionPreference = "Stop"
+# Run checks against disposable state. Uses the same entry point as CI.
+param([switch]$Full, [switch]$Inspector, [string]$PostgresBin)
+$ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
-    npm.cmd --prefix frontend test
-    if ($LASTEXITCODE) { throw 'React tests failed.' }
-    npm.cmd --prefix frontend run build
-    if ($LASTEXITCODE) { throw 'React build failed.' }
-    Set-Location -LiteralPath backend
-    ..\.venv\Scripts\python.exe -m pytest -q
-    if ($LASTEXITCODE) { throw 'Tests failed.' }
-    ..\.venv\Scripts\python.exe -m app.evals.run --dry-run --arm both
-    if ($LASTEXITCODE) { throw 'Evaluation preflight failed.' }
+    $options = @()
+    if ($Full -or $Inspector -or $PostgresBin) { $options += '--full' }
+    if ($Inspector) { $options += '--inspector' }
+    if ($PostgresBin) { $options += @('--postgres-bin', $PostgresBin) }
+    .\.venv\Scripts\python.exe scripts/verify.py @options
+    if ($LASTEXITCODE) { throw 'Verification failed. See the failing command above.' }
 } finally {
     Pop-Location
 }
