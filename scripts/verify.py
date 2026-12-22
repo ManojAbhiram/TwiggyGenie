@@ -158,6 +158,7 @@ def release_checks(args, work):
         "frontend/tests/voice.py",
         "frontend/tests/recommendations.py",
         "frontend/tests/meal_limits.py",
+        "frontend/tests/accounts.py",
         "backend/tests/group_smoke.py",
     ):
         run(PYTHON, script)
