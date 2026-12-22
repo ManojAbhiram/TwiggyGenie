@@ -100,7 +100,10 @@ class Edit(Write):
     quantity: Quantity | None = None
     constraints: Patch | None = None
     expected_revision: int | None = Field(default=None, ge=0)
-    decision_id: Ref | None = None
+    decision_id: Ref | None = Field(
+        default=None,
+        description="Required for approve_budget and replace_restaurant. Use the current proposal's ID.",
+    )
     amount: Price | None = None
     lines: list[Line] | None = Field(default=None, min_length=1, max_length=25)
     items: list[Line] | None = Field(

@@ -183,15 +183,21 @@ def _change_lines(state: dict, edit: Edit, catalogue: Catalogue) -> dict:
 
 
 def _verify_proposal(state: dict, edit: Edit) -> None:
+    if edit.operation not in {"approve_budget", "replace_restaurant"}:
+        return
     proposal = state.get("proposal")
-    if edit.decision_id and (not proposal or proposal["decision_id"] != edit.decision_id):
+    if (
+        not proposal
+        or proposal["decision_id"] != edit.decision_id
+        or proposal["operation"] != edit.operation
+        or proposal["revision"] != edit.expected_revision
+    ):
         raise Problem("STALE_DECISION", "This proposal changed or expired. Refresh the cart.")
-    if edit.operation == "approve_budget" and (not proposal or proposal.get("amount") != edit.amount):
+    if edit.operation == "approve_budget" and proposal["amount"] != edit.amount:
         raise Problem("STALE_DECISION", "Request the exact new budget before approving the change.")
     if (
         edit.operation == "replace_restaurant"
-        and proposal
-        and [line.model_dump() for line in edit.lines] != proposal.get("lines")
+        and [line.model_dump() for line in edit.lines] != proposal["lines"]
     ):
         raise Problem("STALE_DECISION", "Review the updated restaurant replacement.")
 
@@ -199,13 +205,9 @@ def _verify_proposal(state: dict, edit: Edit) -> None:
 def edit_cart(state: dict, edit: Edit, catalogue: Catalogue, now: float) -> dict:
     _verify_proposal(state, edit)
     proposal_limits = state.get("proposal_constraints", {})
-    replacement_limits = None
-    if (
-        edit.operation == "replace_restaurant"
-        and state.get("proposal")
-        and [line.model_dump() for line in edit.lines] == state["proposal"].get("lines")
-    ):
-        replacement_limits = state.get("proposal_constraints")
+    replacement_limits = (
+        state.get("proposal_constraints") if edit.operation == "replace_restaurant" else None
+    )
     retired = bool(state.get("preview"))
     invalidate(state, reason="edited")
     if edit.operation == "start_new_order":

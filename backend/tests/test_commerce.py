@@ -190,7 +190,16 @@ def test_batch_switch_requires_the_whole_proposal_and_rechecks_restrictions():
     accept["expected_revision"] = 2
     reject("STALE_DECISION", s, "add_to_cart", **accept, lines=proposed["lines"])
     del accept["decision_id"]
-    reject("BUDGET_EXCEEDED", s, "add_to_cart", **accept, lines=proposed["lines"])
+    reject("STALE_DECISION", s, "add_to_cart", **accept, lines=proposed["lines"])
+    renewed = reject("RESTAURANT_CONFLICT", s, "add_to_cart", **{**edit, "expected_revision": 2})
+    reject(
+        "BUDGET_EXCEEDED",
+        s,
+        "add_to_cart",
+        **accept,
+        lines=renewed["lines"],
+        decision_id=renewed["decision_id"],
+    )
     assert s["lines"] == {"D0001": 1}
 
 
@@ -310,7 +319,7 @@ def test_unverified_exclusion_retires_second_approval_until_new_meal():
     reject("UNVERIFIED_EXCLUSION", s, "preview_order")
     reject("UNVERIFIED_EXCLUSION", s, "add_to_cart", dish_id="D0001")
     reject(
-        "UNVERIFIED_EXCLUSION",
+        "STALE_DECISION",
         s,
         "add_to_cart",
         operation="replace_restaurant",
@@ -701,6 +710,29 @@ def test_equal_strict_to_inclusive_needs_explicit_authority():
     assert call(s, "add_to_cart", dish_id="D0001")["total"] == 343
 
 
+@pytest.mark.parametrize("kind", ["replace_restaurant", "approve_budget"])
+def test_proposal_requires_current_decision_even_at_same_revision(monkeypatch, kind):
+    state = owner(budget=500)
+    call(state, "add_to_cart", dish_id="D0001")
+    if kind == "replace_restaurant":
+        offer = reject("RESTAURANT_CONFLICT", state, "add_to_cart", dish_id="D2114")
+        change = {"lines": offer["lines"]}
+    else:
+        offer = reject("BUDGET_EXCEEDED", state, "add_to_cart", dish_id="D0005")
+        change = {"amount": offer["proposed_total"]}
+    command = {"operation": kind, "expected_revision": offer["revision"], **change}
+    pending = call(state, "view_cart")
+    for extra in ({}, {"decision_id": "not-current"}):
+        reject("STALE_DECISION", state, "add_to_cart", **command, **extra)
+        assert call(state, "view_cart") == pending
+    monkeypatch.setattr(commerce, "time", lambda: pending["proposal"]["expires_at"])
+    for extra in ({}, {"decision_id": offer["decision_id"]}):
+        reject("STALE_DECISION", state, "add_to_cart", **command, **extra)
+        cart = call(state, "view_cart")
+        assert cart["proposal"] is None
+        assert cart["lines"] == pending["lines"] and cart["budget"] == 500
+
+
 def test_switch_restaurant_all_or_nothing():
     s = owner()
     call(s, "add_to_cart", dish_id="D0001")
@@ -708,16 +740,26 @@ def test_switch_restaurant_all_or_nothing():
     before = call(s, "preview_order")
     cmd = {"operation": "replace_restaurant", "expected_revision": 2}
     reject(
-        "RESTAURANT_CONFLICT",
+        "STALE_DECISION",
         s,
         "add_to_cart",
         **cmd,
         lines=[{"dish_id": "D2114"}, {"dish_id": "D0001"}],
     )
-    reject("DIET_CONFLICT", s, "add_to_cart", **cmd, lines=[{"dish_id": "D0001"}, {"dish_id": "D0002"}])
-    reject("DISH_NOT_FOUND", s, "add_to_cart", **cmd, lines=[{"dish_id": "D9999"}])
+    assert call(s, "view_cart")["preview"] == before["preview"]
+    reject("DISH_NOT_FOUND", s, "add_to_cart", dish_id="D9999")
     assert call(s, "view_cart")["lines"] == before["lines"]
     assert call(s, "view_cart")["preview"] is None
+    ineligible = reject("RESTAURANT_CONFLICT", s, "add_to_cart", dish_id="D2121")
+    reject(
+        "DIET_CONFLICT",
+        s,
+        "add_to_cart",
+        **cmd,
+        lines=ineligible["lines"],
+        decision_id=ineligible["decision_id"],
+    )
+    assert call(s, "view_cart")["lines"] == before["lines"]
     info = reject("RESTAURANT_CONFLICT", s, "add_to_cart", dish_id="D2114", quantity=2)
     reject(
         "STALE_DECISION",
@@ -729,6 +771,15 @@ def test_switch_restaurant_all_or_nothing():
     )
     switched = call(s, "add_to_cart", **cmd, lines=info["lines"], decision_id=info["decision_id"])
     assert switched["total"] == 544 and switched["restaurant"]["id"] == "R085"
+    reject(
+        "STALE_DECISION",
+        s,
+        "add_to_cart",
+        operation="replace_restaurant",
+        expected_revision=switched["revision"],
+        lines=info["lines"],
+        decision_id=info["decision_id"],
+    )
 
 
 def test_exactly_two_thousand():

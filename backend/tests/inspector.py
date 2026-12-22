@@ -115,6 +115,21 @@ def check(origin, prefix):
         )
         print("PASS: preview, approved simulated purchase, tracking, cancellation and stale replay")
 
+        # This is an external client. It must supply the same approval as the storefront.
+        call("add_to_cart", dish_id="D0001")
+        conflict = call("add_to_cart", reject=True, dish_id="D2114")
+        assert conflict["code"] == "RESTAURANT_CONFLICT"
+        proposal = call("view_cart")["proposal"]
+        switch = {
+            "operation": "replace_restaurant",
+            "expected_revision": proposal["revision"],
+            "lines": proposal["lines"],
+        }
+        assert call("add_to_cart", reject=True, **switch)["code"] == "STALE_DECISION"
+        switched = call("add_to_cart", **switch, decision_id=proposal["decision_id"])
+        assert [line["dish_id"] for line in switched["lines"]] == ["D2114"]
+        print("PASS: restaurant changes require the matching proposal and decision ID")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
