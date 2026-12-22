@@ -198,7 +198,9 @@ def check(browser, url):
     expect(draft).to_have_value("Show me dosa")
     assert not turns
     button("Start listening").click()
-    page.evaluate("mockVoice.engine.onerror({error:'network'}); mockVoice.engine.onend()")
+    page.evaluate(
+        "mockVoice.engine.onerror({error:'network'}); mockVoice.engine.onend()"
+    )
     expect(draft).to_be_focused()
     expect(draft).to_have_value("Show me dosa")
     expect(page.locator(".voice-tools")).to_contain_text("message field")
@@ -217,7 +219,9 @@ def check(browser, url):
     assert not page.evaluate("Boolean(mockVoice.install)")
     button("Download English pack").click()
     button("Listen on device").click()
-    assert page.evaluate("mockVoice.engine.processLocally && mockVoice.engine.lang === 'en-IN'")
+    assert page.evaluate(
+        "mockVoice.engine.processLocally && mockVoice.engine.lang === 'en-IN'"
+    )
     page.evaluate("dictate('without peanuts'); mockVoice.engine.onend()")
     expect(draft).to_have_value("Show me dosa without peanuts")
     assert not turns
