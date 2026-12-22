@@ -18,3 +18,14 @@ TWIGGY_GENIE_IMPLEMENTATION.md
 coverage/
 .playwright/
 .coverage
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+deploy/oci/admin.pub
+deploy/oci/admin.cidr
+deploy/oci/*.zip
+twiggygenie-oci.zip
+twiggygenie_oci_hyd
+twiggygenie_oci_hyd.pub
