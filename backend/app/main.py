@@ -12,7 +12,7 @@ from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
-from . import auth, db, seed
+from . import auth, db, mail, recovery, seed
 from .agent import settings
 from .api import chat, commerce, groups, recommendations
 from .errors import Problem
@@ -107,8 +107,13 @@ class Boundary:
 
 
 app.add_middleware(Boundary)
-for mod in [auth, commerce, settings, chat, groups, recommendations]:
+for mod in [auth, recovery, commerce, settings, chat, groups, recommendations]:
     app.include_router(mod.router)
+
+
+@app.get("/api/auth/options", tags=["Account"])
+async def auth_options():
+    return {"mail": mail.enabled(), "google": False, "idle_seconds": auth.IDLE_SECONDS}
 
 
 @app.get("/api/mcp/tools", tags=["Commerce"])

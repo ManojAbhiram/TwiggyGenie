@@ -29,6 +29,12 @@ services:
       TWIGGY_MINUTE_SECONDS: ${TWIGGY_MINUTE_SECONDS:-60}
       APP_ENV: ${APP_ENV:-development}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     ports:
       - "127.0.0.1:8077:8077"
 volumes:

@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from sqlalchemy import case, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -180,6 +180,8 @@ def auth_info(uid, email, state, raw, session):
         conversation_id=state["conversation_id"],
         csrf=csrf(raw),
         session=session,
+        email_verified=bool(state.get("email_verified")),
+        order_emails=bool(state.get("email_verified") and state.get("order_emails", True)),
     )
 
 
@@ -221,7 +223,11 @@ async def evaluation_token(profile: Profile, request: Request):
 
 
 @router.post("/auth/register")
-async def register(body: Registration, request: Request, response: Response):
+async def register(
+    body: Registration, request: Request, response: Response, background_tasks: BackgroundTasks
+):
+    from .recovery import on_register
+
     guard(request, "register", 12)
     uid, email = db.new_id(), body.email.lower().strip()
     state = db.initial(body.resolved())
@@ -232,6 +238,7 @@ async def register(body: Registration, request: Request, response: Response):
             await conn.execute(
                 insert(db.users).values(id=uid, email=email, password_hash=password, state=state)
             )
+            await on_register(conn, uid, email, background_tasks)
             return await login_cookie(conn, response, uid, email, state)
     except IntegrityError:
         raise Problem("EMAIL_TAKEN", "That email is registered. Sign in to continue.") from None
@@ -287,6 +294,21 @@ async def logout(uid: User, request: Request, response: Response):
         invalidate(state)
     response.delete_cookie(cookie, path="/")
     return {"ok": True}
+
+
+class NotificationPreferences(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    order_emails: bool
+
+
+@router.patch("/me/notifications")
+async def notifications(uid: User, request: Request, body: NotificationPreferences):
+    async with db.account_tx(uid) as (conn, state):
+        await web_session(conn, request.cookies[cookie])
+        if body.order_emails and not state.get("email_verified"):
+            raise Problem("EMAIL_UNVERIFIED", "Verify your email before enabling order emails.", 403)
+        state["order_emails"] = body.order_emails
+    return body
 
 
 @router.get("/profile")

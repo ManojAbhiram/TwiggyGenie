@@ -229,6 +229,9 @@ def main():
         os.environ.update(
             APP_ENV="test",
             PYTHON_DOTENV_DISABLED="1",
+            SMTP_HOST="",
+            GOOGLE_CLIENT_ID="",
+            GOOGLE_CLIENT_SECRET="",
             PUBLIC_URL="",
             HOST="127.0.0.1",
             PYTHONIOENCODING="utf-8",

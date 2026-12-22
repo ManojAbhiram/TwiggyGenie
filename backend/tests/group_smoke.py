@@ -103,6 +103,9 @@ def run():
         os.environ.update(
             DATABASE_URL="sqlite+aiosqlite:///" + (Path(tmp) / "test.sqlite").as_posix(),
             APP_ENV="test",
+            SMTP_HOST="",
+            GOOGLE_CLIENT_ID="",
+            GOOGLE_CLIENT_SECRET="",
             AI_DEFAULT_PROVIDER="builtin",
             AI_DEFAULT_KEY="",
             AI_ENCRYPTION_KEY=Fernet.generate_key().decode(),

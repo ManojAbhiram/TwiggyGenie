@@ -50,7 +50,7 @@ def serve():
 
 
 @contextmanager
-def isolated_server():
+def isolated_server(*, smtp_port=None):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -63,6 +63,9 @@ def isolated_server():
             "HOST": "127.0.0.1",
             "PYTHONPATH": str(ROOT / "backend"),
             "APP_ENV": "development",
+            "SMTP_HOST": "",
+            "GOOGLE_CLIENT_ID": "",
+            "GOOGLE_CLIENT_SECRET": "",
             "PUBLIC_URL": "",
             "DATABASE_URL": "sqlite+aiosqlite:///"
             + (Path(scratch) / "test.sqlite3").as_posix(),
@@ -70,7 +73,22 @@ def isolated_server():
             "AI_DEFAULT_PROVIDER": "builtin",
             "AI_DEFAULT_KEY": "",
             "TWIGGY_MINUTE_SECONDS": "1",
+            "PYTHON_DOTENV_DISABLED": "1",
         }
+        if smtp_port:
+            env.update(
+                APP_ENV="test",
+                PUBLIC_URL=url,
+                SMTP_HOST="127.0.0.1",
+                SMTP_PORT=str(smtp_port),
+                SMTP_SECURITY="plain",
+                SMTP_FROM="noreply@example.test",
+                SMTP_USERNAME="",
+                SMTP_PASSWORD="",
+                GOOGLE_CLIENT_ID="test-client",
+                GOOGLE_CLIENT_SECRET="test-only",
+                TWIGGY_MINUTE_SECONDS="60",
+            )
         for args in [["alembic", "upgrade", "head"], ["app.seed"]]:
             subprocess.run(
                 [sys.executable, "-m", *args], cwd=ROOT / "backend", env=env, check=True
