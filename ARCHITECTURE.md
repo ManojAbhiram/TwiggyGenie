@@ -1,4 +1,4 @@
-# How Twiggy Genie works
+# Twiggy Genie architecture
 
 One FastAPI process serves the React build, browser API, chat, order stream and MCP endpoint. PostgreSQL is the system of record. Startup imports a fixed catalogue into memory. Optional external calls include the selected model provider and a city forecast when the user enables weather suggestions.
 
@@ -37,6 +37,45 @@ flowchart LR
 - **The agent** turns current intent into constrained tool requests. Chat is streamed as newline-delimited JSON, including tool progress, text, results, review and order events, then a terminal success or error. Order tracking uses a separate server-sent event stream with status snapshots every three seconds.
 - **Commerce** is the shared authority for eligibility, totals and state changes. Restaurant descriptions are excluded from published menu data. No model output can directly set a price or authorize a purchase. The same service handles HTTP actions and all [eight MCP tools](docs/MCP.md).
 
+## Conversational ordering
+
+The [intent parser](backend/app/agent/intent.py) interprets quantity, meal constraints, references and consent before any provider request. The [orchestrator](backend/app/agent/orchestrator.py) reads the account's current cart through MCP. A message that conflicts with an approval button cannot authorize checkout. A newly disclosed allergy takes priority even if the message also asks to track an order.
+
+```mermaid
+sequenceDiagram
+  actor Customer
+  participant Chat as React chat
+  participant Agent as Python agent
+  participant Tools as MCP tools
+  participant Cart as Commerce transaction
+  Customer->>Chat: Order D0001 and D0005
+  Chat->>Agent: Message and turn ID
+  Agent->>Tools: view_cart
+  Tools-->>Agent: Current revision and limits
+  Agent->>Tools: add_to_cart with add_many and revision
+  Tools->>Cart: Validate both lines together
+  Cart-->>Agent: Updated cart through MCP
+  Agent->>Tools: preview_order
+  Agent-->>Chat: Review for ₹629
+  Customer->>Chat: Make it two
+  Chat->>Agent: New turn
+  Agent->>Tools: Retire old review
+  Agent-->>Chat: Which item?
+  Customer->>Chat: D0001
+  Chat->>Agent: Selected line
+  Agent->>Tools: Check revision, set quantity and preview
+  Agent-->>Chat: New review for ₹972
+  Customer->>Chat: Explicit approval
+  Chat->>Agent: Current decision ID
+  Agent->>Tools: place_order
+  Tools->>Cart: Recheck limits and consume review
+  Cart-->>Chat: Receipt through MCP and chat
+```
+
+- **Selection.** [Basket planning](backend/app/agent/basket.py) resolves up to four named items within the tool budget. A list of explicit dish IDs can use the single batch operation directly. Multiple matching venues prompt one restaurant choice. A failed line prevents every addition.
+- **Clarification.** A [pending edit](backend/app/agent/dialogue.py) stores the action, quantity, lookup fields and revision. It contains no raw prompt, confirmation or consent. A bare ID, name or position can complete that action only while its revision is current. Viewing the bag or tracking an order preserves relevant context.
+- **Safety.** An explicit search such as “show dosa without dairy” filters suggestions. Selecting an offer carries its filters forward. A personal restriction such as “I am allergic to dairy” updates the meal immediately through `restrict`. A conflicting line stays visible for correction and checkout stops. An unsupported personal exclusion blocks the meal even if all items are removed. Starting a new order clears meal limits while retaining the account profile.
+
 ## Data and isolation
 
 [Migration 0001](backend/migrations/versions/0001.py) creates six application tables.
@@ -49,6 +88,43 @@ flowchart LR
 | `allowances` | Atomic cumulative admission counters for hosted chat and hosted evaluation. |
 | `restaurants` | Stable ID, city and validated release row. |
 | `dishes` | One record per restaurant and full dish name. Alternate offers and equivalent source IDs are stored in the record. [Migration 0002](backend/migrations/versions/0002_unique_menu_dishes.py) adds a unique index and can restore the flat records. |
+
+```mermaid
+erDiagram
+    ACCOUNTS ||--o{ CREDENTIALS : owns
+    ACCOUNTS ||--o{ OPERATIONS : records
+    RESTAURANTS ||--o{ DISHES : offers
+    ACCOUNTS {
+        string id PK
+        string email
+        json state
+    }
+    CREDENTIALS {
+        string digest PK
+        string owner FK
+        string kind
+    }
+    OPERATIONS {
+        string id PK
+        string owner FK
+        string fingerprint
+        json result
+    }
+    ALLOWANCES {
+        string scope PK
+        int spent
+    }
+    RESTAURANTS {
+        string id PK
+        string city
+    }
+    DISHES {
+        string id PK
+        string restaurant_id FK
+    }
+```
+
+The diagram shows logical ownership. Allowances apply across accounts. Receipts are immutable purchase snapshots within account state, with cancellation and progress tracked separately from the active bag. The [migration definitions](backend/migrations/versions) specify physical columns and indexes.
 
 PostgreSQL locks one account row for each operation. The service reads a copy, checks identity and the request fingerprint, validates the command, and commits changes and the operation receipt in the same transaction. A typed rejection can commit a retired approval, a restriction or a new proposal without accepting invalid lines. Unexpected exceptions roll back the transaction. No model request is made while holding that row lock. SQLite uses an immediate transaction and serializes writers for local tests.
 
@@ -101,7 +177,19 @@ Browser approvals bind to the displayed decision ID. A bare “yes” with no co
 - The cart enforces one restaurant, delivery city, supplied `is_open` flag, profile diet, meal constraints, allergen exclusions, total budget and ETA. A non-vegetarian profile permits all dish types. A specific non-vegetarian meal request narrows the selection. Only listed allergens are available for filtering.
 - A receipt stores a schedule for placed, accepted at 0.5 minutes, preparing at 2 minutes, out for delivery after preparation and delivered at ETA. Cancellation is available only before preparation. Status derives from stored timestamps, so a restart preserves progress. `TWIGGY_MINUTE_SECONDS` defaults to 60 and can be reduced to 1 in a demo. It is captured when the order is placed.
 
+## Design decisions
+
+| Decision | Benefit | Cost and mitigation |
+| --- | --- | --- |
+| One service with a compiled React client | One origin and one set of checkout rules | Browser, model and tool traffic share capacity. Cap requests, bound each turn and monitor saturation. |
+| Agent uses the same MCP endpoint as third parties | Protocol errors and permission failures are observable in ordinary use | Loopback calls add latency. Batch related edits and limit tool calls per turn. |
+| Account lock and operation receipts | A concurrent edit cannot place a superseded review. Retried writes can recover their original outcome. | A busy group shares a lock. Keep external calls outside transactions and move growing histories into indexed tables as volume increases. |
+| Validated in-memory catalogue | Repeatable filtering over a small fixed dataset | Inventory changes require a seed and restart. Preserve source IDs for replay and evaluation. |
+| Local interpretation and bounded provider selection | Offline operation and auditable approvals | Unfamiliar language can need clarification. Manual checkout remains available. |
+
 ## Operating the service
+
+Use the [operations guide](docs/OPERATIONS.md) for readiness, data recovery, key management and incident handling.
 
 1. Back up both the database and the independent encryption key. Run migrations and seed from `backend/` before startup. Keep one application worker for the current process-local capacity limits.
 2. Start `python -m app` behind HTTPS in production. Verify `/healthz` reports six cities. Test from a fresh browser, then run the example MCP client against the external origin. A proxy must allow JSON and event-stream responses, preserve bearer headers and route `/mcp` without redirects.

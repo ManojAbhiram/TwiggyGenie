@@ -1,26 +1,51 @@
 # Twiggy Genie
 
-Order a simulated meal through a React storefront, the built-in chat or an external MCP client. One Python application serves all three. The cart, eligibility checks, approvals and receipts are shared across clients linked to the same account. There are no payments or real deliveries.
+[![Verification](https://github.com/ManojAbhiram/TwiggyGenie/actions/workflows/checks.yml/badge.svg)](https://github.com/ManojAbhiram/TwiggyGenie/actions/workflows/checks.yml)
 
-[Open local app](http://127.0.0.1:8077/) · [Architecture](ARCHITECTURE.md) · [MCP quickstart](docs/MCP.md) · [Evaluation](reports/local.md) · [Data](data/README.md) · [Demo and release checklist](docs/SUBMISSION.md)
+Twiggy Genie is a simulated food-ordering service for six Indian cities. Customers can build a meal in React, describe it in English or Hinglish, or use an authorized MCP assistant. A single Python application checks every cart and issues the receipt. No money changes hands and no restaurant receives an order.
+
+[Quick start](#try-it-on-windows) · [Test login](#test-login) · [MCP guide](docs/MCP.md) · [Architecture](ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Operations](docs/OPERATIONS.md) · [AI usage](docs/AI_USAGE.md)
 
 ![Explore restaurants and ask Genie for a meal in Bengaluru](docs/screenshots/explore.png)
 
+## Feature status
+
+| Capability | Local implementation | Evidence |
+| --- | --- | --- |
+| Catalogue and storefront | 120 restaurants, 2,118 unique dishes, all 3,000 original dish IDs, search and menu filters | [Dataset and duplicate handling](data/README.md) |
+| Checkout and fulfilment | Single-restaurant bag, review, explicit consent, simulated tracking and cancellation | [Order lifecycle](ARCHITECTURE.md#consent-and-recovery) |
+| MCP integration | Eight tools through authenticated Streamable HTTP, linked and isolated accounts | [First call](docs/MCP.md#first-call) |
+| M4 · Conversational ordering | Multi-item requests, follow-up edits, one clarification at a time, visible tool calls, shared cart | [Conversation tests](backend/tests/test_agent.py) |
+| M5 · Order safeguards | Diet, allergen and budget checks, review invalidation, second approval above ₹2,000, untrusted menu handling | [Acceptance checks](docs/VERIFICATION.md) |
+| Evaluation | Genie Local and cheapest eligible baseline on 40 supplied rows each | [Results](reports/local.md) · [Traces](reports/local.json) |
+| Additional features | Voice drafts, speech playback, repeat meals, group invites and contextual suggestions | [Walkthrough](docs/SUBMISSION.md) |
+
+The built-in assistant works without a model key. Six optional adapters have simulated integration coverage. Public deployment and live provider validation remain open.
+
 ## Try it on Windows
 
-Use Python 3.13 with the Windows `py` launcher, Node.js 22.12 or newer in the 22.x series and npm. Run in PowerShell from the repository root.
+Install Python 3.13 with the `py` launcher, Node.js 22.12 or newer in the 22.x series and npm. From the repository root in PowerShell, run
 
 ```powershell
 .\scripts\start.ps1
 ```
 
-This creates a virtual environment on first run, installs locked dependencies, builds the UI, migrates the database, imports the catalogue, and serves [127.0.0.1 on port 8077](http://127.0.0.1:8077/). Repeat with `-Rebuild` after changing frontend code or dependencies. Use `-Port 8080` to choose a different port. Stop with Ctrl+C. The local default is SQLite if `DATABASE_URL` is absent. An existing PostgreSQL connection in the environment takes precedence.
+Open [the local app](http://127.0.0.1:8077/). The launcher prepares dependencies and builds React on first use, applies migrations and imports the catalogue. It uses the configured `DATABASE_URL` or a local SQLite file. Use `-Rebuild` after frontend or dependency changes, `-Port 8080` to change the port and Ctrl+C to stop. Other platforms can use the [source installation](#installation-from-source).
 
-1. Browse without signing in. Search for `R001` or open a restaurant. Use **Sign in** → **Create account** with a unique address such as `genie-demo-42@example.test` and a fresh password of at least eight characters. There is no shared demo login.
-2. Choose Bengaluru and enter a fictional street. Skip geolocation to use the city centre. Set a vegetarian diet and exclude peanuts in your profile, or put those constraints in your request.
-3. Try **Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian**. With the default location, Genie Local should propose a ₹272 Mysore Masala Dosa (Regular) at Sweet Corner 85 with a 17-minute ETA.
-4. Inspect the bag and tool activity. Try “make it two” to see the budget check. A rejected edit retires the old approval. Review the current bag before checking out. Cases over ₹2,000 require a second approval.
-5. **Orders** shows the receipt and live timeline. Cancellation closes at preparation. **AI settings** lets each user choose the default assistant or connect their own model.
+1. Browse as a guest or choose **Sign in → Create account**. Use a unique address such as `genie-demo-42@example.test` and a new password of at least eight characters. Choose Bengaluru, a sample street, vegetarian and no peanuts. Skip geolocation to use the city centre. Leave the profile budget blank for this example.
+2. Ask **Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian**. With Genie Local, expect Mysore Masala Dosa (Regular) at Sweet Corner 85 for ₹272 with a 17-minute ETA.
+3. Ask **make it two**. The ₹544 total exceeds the meal limit. Inspect the proposal. The prior checkout approval has expired. Review the unchanged quantity before approving.
+4. Open **Orders** to see the receipt and timeline. Cancellation closes when preparation starts. See the [reviewer walkthrough](docs/SUBMISSION.md) for more scenarios.
+
+### Test login
+
+For a disposable reviewer account, run the command below from the root after installing dependencies and building React. It starts a second app on a free loopback port with a temporary SQLite database.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify.py --demo
+```
+
+On macOS or Linux, use `python scripts/verify.py --demo` in the activated environment. Open the URL printed by the command, choose **Sign in** and use `reviewer@example.test` with the **temporary password printed in that terminal**. The reviewer is a vegetarian in Bengaluru who excludes peanuts. Press Enter to stop the reviewer app and discard its data. Regular installations have no shared password.
 
 ## Explore the ordering features
 
@@ -55,7 +80,7 @@ Set a random URL-safe `POSTGRES_PASSWORD` and a persistent `AI_ENCRYPTION_KEY` i
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Compose starts one web process and a persistent PostgreSQL database. Only the web port is published, on loopback. The [Dockerfile](Dockerfile) also runs against a managed PostgreSQL database. Set `HOST=0.0.0.0` in containers, `PORT` as assigned by the host, `APP_ENV=production`, `DATABASE_URL`, `AI_ENCRYPTION_KEY` and the exact HTTPS origin as `PUBLIC_URL`. Retain the key separately from the database. Forward the original host and HTTPS scheme at a trusted proxy, avoid response buffering for chat and order events, and forward `Authorization` to `/mcp`. Use `GET /healthz` for readiness. See [release checks](ARCHITECTURE.md#operating-the-service).
+Compose starts one web process and a persistent PostgreSQL database. Only the web port is published, on loopback. The [Dockerfile](Dockerfile) also runs against a managed PostgreSQL database. Set `HOST=0.0.0.0` in containers, `PORT` as assigned by the host, `APP_ENV=production`, `DATABASE_URL`, `AI_ENCRYPTION_KEY` and the exact HTTPS origin as `PUBLIC_URL`. Retain the key separately from the database. Forward the original host and HTTPS scheme at a trusted proxy, avoid response buffering for chat and order events, and forward `Authorization` to `/mcp`. Use `GET /healthz` for readiness. For backups, recovery and release checks, see the [operations guide](docs/OPERATIONS.md).
 
 ## AI providers
 
@@ -89,63 +114,38 @@ The expected total is ₹343. Add `--confirm` for an interactive simulated order
 
 ## Verification
 
-From the root in an activated environment, run the following checks. The voice, group and recommendation scripts each start an isolated SQLite instance. Speech APIs and forecast responses are simulated in the browser suite. The final three commands expect the built-in route on a running loopback instance. Use a separate test database because the checkout scripts create accounts and orders there. Pass `--base-url http://127.0.0.1:8096` to each of the last three commands if your test server runs on port 8096.
+Use the activated Python environment at the repository root. The first command checks formatting, lint, TypeScript, the production build, Python and frontend tests, and evaluator preflight. Full mode adds six Chromium workflows, migrations, repeat seeding, the MCP SDK client, a catalogue load check and both evaluation routes.
 
 ```sh
-npm --prefix frontend test
-npm --prefix frontend run build
-python -m pytest -q
+python scripts/verify.py
 python -m playwright install chromium
-python frontend/tests/voice.py
-python frontend/tests/recommendations.py
-python backend/tests/group_smoke.py
-python backend/tests/browser_smoke.py
-python frontend/tests/checkout.py
-python backend/tests/catalogue_load.py
+python scripts/verify.py --full
 ```
 
-On Windows, `.\scripts\verify.ps1` runs the frontend tests, build, Python tests and evaluation preflight. Set `CHROME_PATH` to an installed Chromium executable to skip the browser download. [CI](.github/workflows/checks.yml) also exercises a freshly seeded service and builds the image. The [official Inspector check](docs/MCP.md#test-with-the-official-inspector) independently validates all eight tools.
+On Windows the corresponding launchers are `.\scripts\verify.ps1` and `.\scripts\verify.ps1 -Full`. Set `CHROME_PATH` to an installed Chromium executable to skip the download. [Verification instructions](docs/VERIFICATION.md) include PostgreSQL, the official MCP Inspector, individual scenarios and report interpretation. [CI](.github/workflows/checks.yml) runs full verification, retains reports and builds the container image.
 
 ### Evaluation
 
-Run the evaluator beside the running app with the **same database** and matching code. Use a fresh output name per run. The trusted CLI exercises the agent and the authenticated HTTP MCP endpoint, checks traces independently against the original catalogue and writes JSON plus Markdown. It does not drive the React UI.
+| Route | Passed / attempted | Failed | Unexercised | Recorded violations | Mean tools per case |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Genie Local | 36 / 40 | 0 | 4 | 0 | 5.83 |
+| Cheapest eligible baseline | 36 / 40 | 0 | 4 | 0 | 3.55 |
 
-```sh
-cd backend
-python -m app.evals.run --arm both --dry-run
-python -m app.evals.run --arm both --limit 40 --base-url http://127.0.0.1:8077 --output ../reports/recheck.json
-```
-
-Use `--case 1 --case 5` for a subset, or `--resume` with the original options and path after interruption. Paid evaluation requires a configured hosted provider, its separate allowance and explicit `--live`. A report with a different release fingerprint requires a new filename.
-
-[Recorded results](reports/local.md) · [Machine-readable traces](reports/local.json)
-
-| Local route                | Passed / attempted | Unexercised | Tracked orders | Clarifications | Refusals | Tools per case |
-| -------------------------- | -----------------: | ----------: | -------------: | -------------: | -------: | -------------: |
-| Genie Local                |            36 / 40 |           4 |             17 |              6 |       13 |           5.42 |
-| Cheapest eligible baseline |            36 / 40 |           4 |             17 |              6 |       13 |           3.55 |
-
-There are 13 distinct prompt texts. Both routes scored 90% across the 40 rows, with zero recorded violations and zero model cost. Genie Local averaged 486.7 ms per case (p95 1,045.4 ms) and 1.71 turns to preview. The baseline averaged 264.8 ms (p95 661.6 ms) and one turn. The agent used more tool calls and achieved the same pass count.
-
-Case 5 asks for ten paneer biryanis in Pune, where the item is unavailable. Case 6 names a missing restaurant. Cases 15 and 29 request chicken biryani in Delhi and Pune, where no matching dish is available. [Five additional tests](backend/tests/test_api.py) exercised second approval in Mumbai, two malicious restaurant descriptions in Pune and two-portion chicken biryani orders in Chennai and Hyderabad. These checks are scored separately. The [grouped menu data](data/README.md#duplicate-handling) preserves all 3,000 original IDs across 2,118 unique dishes.
-
-The local build passed 190 Python tests, 11 frontend tests and five Chromium workflows. The official MCP Inspector CLI verified discovery, successful results, structured rejection, tracking, cancellation and stale confirmation handling. A loopback catalogue check completed bursts of 1, 10 and 100 reads with observed p95 times of 4.9, 33.4 and 404.6 ms respectively. These measurements cover a local read path only.
+Both routes scored 90% on the supplied rows, which contain 13 distinct prompt texts. Four cases lack the requested dish or restaurant in the specified city. The agent used more tools for the same pass count. The [measured report](reports/local.md) includes latency, preview turns, decisions and limitations. The [JSON traces](reports/local.json) include the application and dataset fingerprints. This evaluation used no live model calls.
 
 ## Project layout
 
-| Directory                                                | Responsibility                                                   |
-| -------------------------------------------------------- | ---------------------------------------------------------------- |
-| `backend/app/api`                                      | Browser endpoints and chat events                                |
-| `backend/app/services`                                 | Catalogue, rules, cart, checkout and tracking                    |
-| `backend/app/agent`                                    | Intent parsing, orchestration, provider adapters and settings    |
-| `backend/app/mcp_server`                               | MCP client and server                                            |
-| `backend/app/evals`                                    | Evaluation, independent checks, baseline and reporting           |
-| `backend/migrations` and `backend/tests`             | Alembic history and Python tests                                 |
-| `frontend/src/components/ui`, `features` and `lib` | Shared components, user flows and typed API client               |
-| `data`, `examples`, `reports` and `scripts`      | Catalogue and test cases, client, measured results and launchers |
+| Path | Responsibility |
+| --- | --- |
+| `backend/app/api` | Browser endpoints and chat events |
+| `backend/app/services` | Catalogue, cart, rules, checkout and tracking |
+| `backend/app/agent` | Intent, conversation state, tool planning and model adapters |
+| `backend/app/mcp_server` | MCP client and server |
+| `backend/app/evals` | Evaluator, independent checks, baseline and reports |
+| `backend/migrations` and `backend/tests` | Schema history and tests |
+| `frontend/src` and `frontend/tests` | React components, flows, typed client and browser checks |
+| `data`, `examples`, `reports` and `scripts` | Catalogue, sample client, evaluations and launchers |
 
-## Limits and development record
+## Scope and credits
 
-Restaurant availability and listed allergens come from the supplied dataset. Photos illustrate cuisines. ETA uses simulated travel, and an address label alone does not geocode a street. The app has no real billing for meals, kitchen integration, email verification or password reset. The local test results cover PostgreSQL and isolated SQLite tests. Live model access, a public deployment and a running Docker image still need verification.
-
-Codex assisted with planning, React and Python implementation, test generation, independent reviews and documentation. The build used the supplied v1 files, local [Aceternity UI adaptations](frontend/README.md#ui-sources) and [credited food photos](frontend/PHOTOS.md). Browser tests exposed lost chat history after refresh. Follow-up tests check that a replay cannot add another item or approve twice. The standalone [design preview](docs/preview/README.md) is retained separately from the running app.
+Availability, diet and allergen checks use the supplied menu fields. Ingredient completeness and kitchen cross-contact cannot be verified. An address is a display label. Coordinates determine simulated travel. There is no email verification or password reset. See [architecture trade-offs](ARCHITECTURE.md#design-decisions), [AI assistance and review](docs/AI_USAGE.md), [UI sources](frontend/README.md#ui-sources), [food photo credits](frontend/PHOTOS.md) and the [standalone design preview](docs/preview/README.md).

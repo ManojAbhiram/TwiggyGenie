@@ -41,12 +41,14 @@ Read `result.structuredContent`. A JSON text representation is also present. `GE
 
 ## Test with the official Inspector
 
-Start a disposable instance of the app on loopback, using a separate database. From the repository root with the Python environment active, run the commands below. Replace port 8096 if needed. The [Inspector CLI](https://github.com/modelcontextprotocol/inspector) and its Node runtime install under the ignored `.local` directory.
+Install the [Inspector CLI](https://github.com/modelcontextprotocol/inspector) and a dedicated Node runtime under the ignored `.local` directory. Run the [full suite](VERIFICATION.md) from the repository root with the Python environment active and Chromium installed. It starts a disposable instance and runs the Inspector there.
 
 ```sh
 npm install --prefix .local/inspector --no-audit --no-fund --save-exact node@24.24.0 @modelcontextprotocol/inspector@2.20.0
-python backend/tests/inspector.py --base-url http://127.0.0.1:8096
+python scripts/verify.py --full --inspector
 ```
+
+For an existing isolated service, run `python backend/tests/inspector.py --base-url http://127.0.0.1:8096` with its actual port. This creates test orders.
 
 The script issues a fresh test token, keeps it in a temporary configuration and runs all eight tools. It checks allergy rejection, an invented confirmation, a ₹343 preview, scripted approval, tracking, cancellation and a stale replay. Clients should inspect `isError` first. The advertised output schema accepts both the success payload and a structured rejection containing `code`, `message`, `details` and `status_code`.
 
@@ -70,13 +72,46 @@ The script issues a fresh test token, keeps it in a temporary configuration and 
 | Operation | Fields and effect |
 |---|---|
 | `add` | `dish_id`, optional `quantity` and `constraints`. Adds to the current count. |
+| `add_many` | `items` with 1–25 distinct dish IDs and quantities, plus optional `constraints`. Adds all portions from one restaurant in one transaction. |
 | `set` | `dish_id`, absolute `quantity` and optional `constraints`. Counts range from 1 to 100. |
 | `remove` | `dish_id`. Removes the line. |
 | `swap` | `previous_dish_id`, `dish_id`, optional `quantity` and `constraints`. |
 | `set_constraints` | `constraints`. Refine the meal's limits. |
+| `restrict` | `constraints`. Tighten the active meal and retire checkout even when the current bag conflicts. Inspect `warnings` before offering a review. |
 | `approve_budget` | Send the proposed `amount` and `decision_id` only after approval. Review the bag and request the edit again. |
 | `replace_restaurant` | After permission, send the proposal's `lines` and `decision_id`. Each line specifies `dish_id` and `quantity`. |
 | `start_new_order` | Explicitly clear the bag and meal limits. Confirm with the user first. |
+
+## Add several dishes and update a restriction
+
+Use a fresh Bengaluru vegetarian test profile without a budget. Read `view_cart` first. The following `add_to_cart` arguments assume revision 0. D0001 and D0005 together cost ₹629.
+
+```json
+{
+  "operation": "add_many",
+  "expected_revision": 0,
+  "request_id": "meal-1-add",
+  "items": [
+    {"dish_id": "D0001", "quantity": 1},
+    {"dish_id": "D0005", "quantity": 1}
+  ]
+}
+```
+
+If the user then says “my budget is ₹500”, submit another `add_to_cart` call with the revision returned by the first edit.
+
+```json
+{
+  "operation": "restrict",
+  "expected_revision": 1,
+  "request_id": "meal-1-limit",
+  "constraints": {"max_total": 500, "inclusive": true}
+}
+```
+
+The ₹629 bag remains visible and checkout pauses. Offer to remove a line. Do not infer consent to increase the budget. For an unsupported personal exclusion, send `{"unverified_exclusion":true}` in `constraints`. Explain that the menu cannot verify it. Removing all dishes leaves meal restrictions in force. Only an explicit new order clears them. The saved profile still applies.
+
+A rejected batch adds no lines. A tighter safety limit, retired review or conflict proposal can still be saved. Fetch `view_cart` after a rejection and use its revision for any subsequent change.
 
 ## Confirmation and recovery
 
