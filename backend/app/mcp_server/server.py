@@ -19,7 +19,14 @@ descriptions = {
     "search_restaurants": "Find eligible dishes and restaurants in the user's city. Prices in integer rupees. Paginate via offset and limit.",
     "get_menu": "Read a restaurant menu by ID, including reasons an item cannot be ordered.",
     "view_cart": "Read the cart revision, limits, pending proposal and current confirmation.",
-    "add_to_cart": "Add dish_id and quantity. Other operations require expected_revision. Apply meal constraints with the first add. Only approve_budget, replace_restaurant or start_new_order after explicit permission. Use the exact proposal and decision_id.",
+    "add_to_cart": (
+        "Add dish_id and quantity. Other operations require expected_revision. "
+        "Use add_many with items (unique dish_id and quantity) for one atomic restaurant order. "
+        "Use restrict with constraints to tighten this meal even when empty. Warnings block checkout. "
+        "Set unverified_exclusion=true in constraints for exclusions the menu cannot check. "
+        "Only approve_budget, replace_restaurant or start_new_order after explicit permission. "
+        "Use the exact proposal and decision_id. Reuse request_id only to retry an identical write."
+    ),
     "preview_order": "Validate and present the exact cart before requesting approval. Decline with action=decline and confirmation_id. Creating a new review retires the old one.",
     "place_order": "Only after the user approves the displayed confirmation. If awaiting_second_approval, ask again before sending both confirmation_id and challenge_id. Do not retry uncertain writes.",
     "track_order": "Look up an order_id, or check action_id after an uncertain placement.",

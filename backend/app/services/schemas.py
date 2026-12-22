@@ -24,6 +24,11 @@ class Patch(Args):
     max_total: Price | None = None
     inclusive: bool | None = None
     exclude_allergens: Allergens | None = None
+    unverified_exclusion: bool | None = Field(
+        default=None,
+        description="Set true when an exclusion cannot be checked against the menu. Only a new meal clears it.",
+        json_schema_extra={"const": True},
+    )
     diet: Diet | None = None
     min_spice: Spice | None = None
     max_spice: Spice | None = None
@@ -35,6 +40,8 @@ class Patch(Args):
             raise ValueError("Each meal limit needs an explicit value")
         if self.inclusive is not None and self.max_total is None:
             raise ValueError("Specify max_total with inclusive")
+        if self.unverified_exclusion is False:
+            raise ValueError("An unverified exclusion lasts until the next meal")
         return self
 
 
@@ -78,10 +85,12 @@ class Edit(Write):
 
     operation: Literal[
         "add",
+        "add_many",
         "set",
         "remove",
         "swap",
         "set_constraints",
+        "restrict",
         "approve_budget",
         "replace_restaurant",
         "start_new_order",
@@ -94,6 +103,12 @@ class Edit(Write):
     decision_id: Ref | None = None
     amount: Price | None = None
     lines: list[Line] | None = Field(default=None, min_length=1, max_length=25)
+    items: list[Line] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=25,
+        description="For add_many, supply each dish once with the quantity to add.",
+    )
 
     @model_validator(mode="after")
     def variant(self) -> Self:
@@ -101,10 +116,12 @@ class Edit(Write):
             raise ValueError("Request view_cart and include expected_revision")
         required, optional = {
             "add": ({"dish_id"}, {"quantity", "constraints"}),
+            "add_many": ({"items"}, {"constraints"}),
             "set": ({"dish_id", "quantity"}, {"constraints"}),
             "remove": ({"dish_id"}, set()),
             "swap": ({"dish_id", "previous_dish_id"}, {"quantity", "constraints"}),
             "set_constraints": ({"constraints"}, set()),
+            "restrict": ({"constraints"}, set()),
             "approve_budget": ({"amount"}, {"decision_id"}),
             "replace_restaurant": ({"lines"}, {"decision_id"}),
             "start_new_order": (set(), set()),
@@ -114,8 +131,9 @@ class Edit(Write):
             raise ValueError(f"Wrong fields for operation {self.operation}")
         if any(getattr(self, k) is None for k in payload):
             raise ValueError("Omit optional fields instead of supplying null")
-        if self.lines and len({item.dish_id for item in self.lines}) != len(self.lines):
-            raise ValueError("Supply each replacement dish once")
+        entries = self.lines or self.items
+        if entries and len({item.dish_id for item in entries}) != len(entries):
+            raise ValueError("Supply each dish once and combine quantities")
         return self
 
 

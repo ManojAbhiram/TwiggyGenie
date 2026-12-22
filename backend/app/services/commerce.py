@@ -59,14 +59,16 @@ def execute(state: dict, name: str, args: dict) -> dict:
             approval_retired=False,
         ) from None
     catalogue = _catalogue
+    # Discovery must not consume a decision, even if it expired between calls.
+    # Its owner checks expiration on the next cart read or write.
+    if name == "search_restaurants":
+        return catalogue.search(state, command)
+    if name == "get_menu":
+        return catalogue.menu(state, command)
     now = time()
     cart.check_revision(state, getattr(command, "expected_revision", None))
     cart.expire(state, now)
     match name:
-        case "search_restaurants":
-            return catalogue.search(state, command)
-        case "get_menu":
-            return catalogue.menu(state, command)
         case "view_cart":
             result = cart.view(state, catalogue)
         case "add_to_cart":

@@ -84,7 +84,7 @@ def exceeds(total: int, restrictions: dict) -> bool:
     )
 
 
-def patch_restrictions(state: dict, patch: dict) -> dict:
+def patch_restrictions(state: dict, patch: dict, *, tighten: bool = False) -> dict:
     """Merge meal restrictions independently of permission to raise the spending cap."""
     current = state.get("constraints", {})
     limits = {**current, **{k: v for k, v in patch.items() if k not in {"max_total", "inclusive"}}}
@@ -101,16 +101,26 @@ def patch_restrictions(state: dict, patch: dict) -> dict:
             limits["diet"] = min((new, old), key=narrower.get)
         elif {old, new} == {"egg", "eggetarian"}:
             limits["diet"] = "egg"
+        elif tighten:
+            # Both restrictions were given explicitly. Neither may silently win.
+            limits["incompatible_diets"] = sorted({old, new})
         else:
             raise Problem(
                 "DIET_CONFLICT", "This request conflicts with the meal diet. Choose a different dish."
             )
-    if limits.get("min_spice", 0) > limits.get("max_spice", 5):
+    # A swap may change a preference, but cannot undo a hard meal limit.
+    conflicting = current.get("min_spice", 0) > current.get("max_spice", 5)
+    bounds = current if tighten or conflicting else state.get("spice_limits", {})
+    if "min_spice" in bounds:
+        limits["min_spice"] = max(limits.get("min_spice", 0), bounds["min_spice"])
+    if "max_spice" in bounds:
+        limits["max_spice"] = min(limits.get("max_spice", 5), bounds["max_spice"])
+    if not tighten and not conflicting and limits.get("min_spice", 0) > limits.get("max_spice", 5):
         raise Problem("SPICE_CONFLICT", "Set a minimum spice level no higher than the maximum.")
     return limits
 
 
-def patch_budget(state: dict, limits: dict, patch: dict, *, browsing: bool = False) -> dict:
+def patch_budget(state: dict, limits: dict, patch: dict, *, clamp: bool = False) -> dict:
     if "max_total" in patch:
         cap = patch["max_total"]
         active = effective(state)
@@ -119,7 +129,7 @@ def patch_budget(state: dict, limits: dict, patch: dict, *, browsing: bool = Fal
             active["max_total"],
             active["inclusive"],
         ):
-            if not browsing:
+            if not clamp:
                 raise Problem(
                     "BUDGET_EXCEEDED",
                     "Approve a new limit before raising this meal's budget.",
@@ -134,10 +144,13 @@ def patch_budget(state: dict, limits: dict, patch: dict, *, browsing: bool = Fal
 
 
 def patch_limits(state: dict, patch: dict, *, browsing: bool = False) -> dict:
-    return patch_budget(state, patch_restrictions(state, patch), patch, browsing=browsing)
+    return patch_budget(state, patch_restrictions(state, patch), patch, clamp=browsing)
 
 
 MESSAGES = {
+    "UNVERIFIED_EXCLUSION": "The menu cannot verify a requested exclusion. This meal cannot be ordered.",
+    "MEAL_DIET_CONFLICT": "These meal diets do not overlap. Start a new order to choose a compatible diet.",
+    "MEAL_SPICE_CONFLICT": "The spice limits do not overlap. Start a new order to choose a compatible range.",
     "RESTAURANT_CONFLICT": "Use one restaurant for each order.",
     "CITY_MISMATCH": "This restaurant is outside your delivery city. Choose a local restaurant.",
     "RESTAURANT_CLOSED": "This restaurant is closed. Choose an open restaurant.",
@@ -149,6 +162,18 @@ MESSAGES = {
     "LOCATION_REQUIRED": "Confirm the delivery point to get an ETA and review your order.",
     "DISH_UNAVAILABLE": "The menu changed. Remove the unavailable dish.",
 }
+
+
+def meal_blocks(limits: dict) -> list[str]:
+    """Failures that apply to every possible dish, including a future first add."""
+    issues = []
+    if limits.get("unverified_exclusion"):
+        issues.append("UNVERIFIED_EXCLUSION")
+    if limits.get("incompatible_diets"):
+        issues.append("MEAL_DIET_CONFLICT")
+    if limits.get("min_spice", 0) > limits.get("max_spice", 5):
+        issues.append("MEAL_SPICE_CONFLICT")
+    return issues
 
 
 def evaluate(
@@ -166,7 +191,10 @@ def evaluate(
         (profile.get("lat"), profile.get("lng")),
     )
     reason = None
-    if restaurant["city"] != profile["city"]:
+    blocked = meal_blocks(restrictions)
+    if blocked:
+        reason = blocked[0]
+    elif restaurant["city"] != profile["city"]:
         reason = "CITY_MISMATCH"
     elif not restaurant["is_open"] and not allow_closed:
         reason = "RESTAURANT_CLOSED"

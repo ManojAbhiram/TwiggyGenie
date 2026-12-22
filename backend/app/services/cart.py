@@ -8,7 +8,7 @@ from app.errors import Problem
 
 from . import orders
 from .catalogue import Catalogue
-from .rules import MESSAGES, effective, evaluate, exceeds, patch_budget, patch_restrictions
+from .rules import MESSAGES, effective, evaluate, exceeds, meal_blocks, patch_budget, patch_restrictions
 from .schemas import Edit, Place, Preview
 
 DECISION_TTL = 300
@@ -58,7 +58,7 @@ def check_revision(state: dict, expected: int | None) -> None:
 def _summary(state: dict, catalogue: Catalogue) -> tuple[dict, list[str]]:
     profile = state["profile"]
     limits = effective(state)
-    lines, issues = [], []
+    lines, issues = [], meal_blocks(limits)
     restaurant = None
     for dish_id, qty in sorted(state.get("lines", {}).items()):
         dish = catalogue.dishes.get(dish_id)
@@ -108,7 +108,7 @@ def view(state: dict, catalogue: Catalogue) -> dict:
 def _validate(state: dict, catalogue: Catalogue, *, checkout: bool = False) -> dict:
     summary, issues = _summary(state, catalogue)
     if checkout:
-        if not summary["lines"]:
+        if not summary["lines"] and not issues:
             raise Problem("CART_EMPTY", "Add a dish before reviewing the order.")
         if not summary["address"]:
             issues.append("LOCATION_REQUIRED")
@@ -139,6 +139,7 @@ def _commit(state: dict, summary: dict, quantities: dict, meal: dict) -> None:
 
 def _reset(state: dict) -> None:
     state.pop("budget_override", None)
+    state.pop("spice_limits", None)
     _commit(state, {"lines": []}, {}, {})
 
 
@@ -148,32 +149,36 @@ def _change_lines(state: dict, edit: Edit, catalogue: Catalogue) -> dict:
         for item in edit.lines:
             catalogue.dish(item.dish_id)
         return {item.dish_id: item.quantity for item in edit.lines}
-    if edit.operation == "set_constraints":
+    if edit.operation in {"set_constraints", "restrict"}:
         return lines
     did = edit.dish_id
     previous = edit.previous_dish_id or did
-    if edit.operation != "add" and previous not in lines:
+    if edit.operation in {"set", "remove", "swap"} and previous not in lines:
         raise Problem("LINE_NOT_FOUND", "This dish is no longer in the cart. Refresh your cart.", 404)
     if edit.operation == "remove":
         del lines[did]
         return lines
-    new = catalogue.dish(did)
-    if lines:
-        existing = catalogue.dish(next(iter(lines)))
-        if existing["restaurant_id"] != new["restaurant_id"]:
-            quantity = edit.quantity or (lines[previous] if edit.operation == "swap" else 1)
-            raise Problem(
-                "RESTAURANT_CONFLICT",
-                "Review the replacement before switching restaurants.",
-                lines=[{"dish_id": did, "quantity": quantity}],
-            )
-    if edit.operation == "set":
-        lines[did] = edit.quantity
+
+    if edit.operation == "add_many":
+        additions = {item.dish_id: item.quantity for item in edit.items}
     else:
-        default_quantity = lines.pop(previous) if edit.operation == "swap" else 1
-        lines[did] = lines.get(did, 0) + (edit.quantity or default_quantity)
-    if lines[did] > 100:
-        raise Problem("QUANTITY_EXCEEDED", "Use at most 100 portions per dish.")
+        default_quantity = lines[previous] if edit.operation == "swap" else 1
+        additions = {did: edit.quantity or default_quantity}
+    venues = {catalogue.dish(key)["restaurant_id"] for key in additions}
+    if len(venues) != 1:
+        raise Problem("RESTAURANT_CONFLICT", MESSAGES["RESTAURANT_CONFLICT"])
+    if lines and catalogue.dish(next(iter(lines)))["restaurant_id"] not in venues:
+        raise Problem(
+            "RESTAURANT_CONFLICT",
+            "Review the replacement before switching restaurants.",
+            lines=[{"dish_id": key, "quantity": amount} for key, amount in additions.items()],
+        )
+    if edit.operation in {"set", "swap"}:
+        del lines[previous]
+    for key, amount in additions.items():
+        lines[key] = lines.get(key, 0) + amount
+        if lines[key] > 100:
+            raise Problem("QUANTITY_EXCEEDED", "Use at most 100 portions per dish.")
     return lines
 
 
@@ -185,7 +190,7 @@ def _verify_proposal(state: dict, edit: Edit) -> None:
         raise Problem("STALE_DECISION", "Request the exact new budget before approving the change.")
     if (
         edit.operation == "replace_restaurant"
-        and edit.decision_id
+        and proposal
         and [line.model_dump() for line in edit.lines] != proposal.get("lines")
     ):
         raise Problem("STALE_DECISION", "Review the updated restaurant replacement.")
@@ -214,26 +219,41 @@ def edit_cart(state: dict, edit: Edit, catalogue: Catalogue, now: float) -> dict
         state["revision"] = state.get("revision", 0) + 1
         return view(state, catalogue)
     meal = replacement_limits if replacement_limits is not None else state.get("constraints", {})
+    reducing = edit.operation == "set" and edit.quantity < state.get("lines", {}).get(edit.dish_id, 0)
+    corrective = reducing or edit.operation in {"remove", "restrict"}
     try:
         if edit.constraints:
             patch = edit.constraints.model_dump(exclude_none=True)
-            meal = patch_restrictions(state, patch)
-            meal = patch_budget(state, meal, patch)
+            tighten = edit.operation == "restrict" or bool(patch.get("unverified_exclusion"))
+            meal = patch_restrictions(state, patch, tighten=tighten)
+            meal = patch_budget(state, meal, patch, clamp=tighten or bool(meal_blocks(meal)))
+        blocked = meal_blocks(meal)
+        if blocked and not corrective:
+            raise Problem(blocked[0], MESSAGES[blocked[0]])
         proposed = _change_lines(state, edit, catalogue)
         trial = {**state, "lines": proposed, "constraints": meal}
-        # Removing a line must be possible even if the remaining cart needs further corrections.
-        summary = (
-            _summary(trial, catalogue)[0] if edit.operation == "remove" else _validate(trial, catalogue)
-        )
+        # A stricter limit, removal or quantity reduction can leave warnings.
+        # Any increase, preview or placement still has to pass full validation.
+        summary = _summary(trial, catalogue)[0] if corrective else _validate(trial, catalogue)
     except Problem as exc:
         # Keep safety limits even when another part of the edit needs permission.
         # Existing lines stay removable, and checkout rechecks them against these limits.
         retained = meal
         if state.get("lines"):
             retained = dict(state.get("constraints", {}))
-            for key in ("exclude_allergens", "diet", "max_eta"):
+            for key in (
+                "exclude_allergens",
+                "diet",
+                "max_eta",
+                "unverified_exclusion",
+                "incompatible_diets",
+            ):
                 if key in meal:
                     retained[key] = meal[key]
+            # A failed batch must not allow its next attempt to omit the
+            # tighter spending cap and succeed without a new budget approval.
+            if edit.operation == "add_many" and "max_total" in meal:
+                retained.update(max_total=meal["max_total"], inclusive=meal.get("inclusive", True))
         changed = retained != state.get("constraints", {})
         if changed:
             state.update(constraints=retained, revision=state.get("revision", 0) + 1)
@@ -260,6 +280,10 @@ def edit_cart(state: dict, edit: Edit, catalogue: Catalogue, now: float) -> dict
             approval_retired=retired,
         )
         raise
+    if edit.operation == "restrict":
+        for key in ("min_spice", "max_spice"):
+            if key in edit.constraints.model_fields_set:
+                state.setdefault("spice_limits", {})[key] = meal[key]
     _commit(state, summary, proposed, meal)
     return view(state, catalogue)
 
