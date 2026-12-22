@@ -117,15 +117,22 @@ legend {
 }
 .password-toggle {
   position: absolute;
+  /* The press animation owns transform. Keep centering independent of it. */
+  inset-block: 0;
   inset-inline-end: 2px;
-  top: 50%;
-  transform: translateY(-50%);
+  margin-block: auto;
   width: 44px;
+  height: 44px;
   padding: 0;
   color: var(--muted);
+  border-radius: 50%;
+}
+.password-toggle:hover {
+  background: transparent;
+  color: var(--teal);
 }
 .password-toggle:focus-visible {
-  outline-offset: -4px;
+  outline-offset: -5px;
 }
 .password-toggle svg {
   width: 20px;

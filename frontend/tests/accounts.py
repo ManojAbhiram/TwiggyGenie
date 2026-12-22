@@ -49,13 +49,23 @@ def check(browser, url, messages):
     def button(label):
         return page.get_by_role("button", name=label, exact=True).first
 
-    def toggle(field, label, value, *, show):
+    def toggle(field, label, value, *, show, pointer=False):
         control = button(("Show " if show else "Hide ") + label)
         expect(control).to_have_attribute("type", "button")
-        control.press("Space" if show else "Enter")
-        expect(button(("Hide " if show else "Show ") + label)).to_be_focused()
+        if pointer:
+            control.click(delay=150)
+        else:
+            control.press("Space" if show else "Enter")
+            expect(button(("Hide " if show else "Show ") + label)).to_be_focused()
         expect(field).to_have_attribute("type", "text" if show else "password")
         expect(field).to_have_value(value)
+        # The tap animation must not move the icon below the input's center.
+        offset = field.evaluate("""input => {
+            const box = input.getBoundingClientRect()
+            const eye = input.parentElement.querySelector('button svg').getBoundingClientRect()
+            return (eye.top + eye.bottom - box.top - box.bottom) / 2
+        }""")
+        assert abs(offset) < 1, f"Password icon off center by {offset}px"
 
     def receive(subject):
         message = messages.get(timeout=15)
@@ -118,6 +128,8 @@ def check(browser, url, messages):
     secret = modal.locator("input[name=password]")
     expect(secret).to_have_attribute("type", "password")
     secret.fill(password)
+    toggle(secret, "password", password, show=True, pointer=True)
+    toggle(secret, "password", password, show=False, pointer=True)
     toggle(secret, "password", password, show=True)
     tabs = modal.get_by_role("group", name="Account access")
     tabs.get_by_role("button", name="Create account").click()
