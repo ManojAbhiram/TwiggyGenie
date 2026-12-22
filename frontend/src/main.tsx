@@ -44,6 +44,7 @@ import { Account, Preferences, Tokens } from './features/Settings'
 import { Group } from './features/Group'
 import { Recommendations } from './features/Recommendations'
 import { activeDecision, approvalReply, matchingReview } from './lib/meal'
+import { SessionGuard, endSession } from './features/SessionGuard'
 
 const empty: Cart = {
   lines: [],
@@ -119,11 +120,17 @@ function App() {
   }
   function account(p: Profile | null, external = false) {
     const prev = current.current
+    if (prev && !p) endSession(prev.session.id)
     version.current++
     session(p)
     current.current = p
     setProfile(p)
     if (prev?.id !== p?.id) {
+      turnEpoch.current++
+      if (prev) select({})
+      setMessages([])
+      type('')
+      setProgress('')
       setCart(empty)
       setOld(undefined)
       setAI(undefined)
@@ -186,7 +193,8 @@ function App() {
       if (
         id === version.current &&
         !lock.current &&
-        JSON.stringify(latest) !== JSON.stringify(current.current)
+        JSON.stringify({ ...latest, session: null }) !==
+          JSON.stringify({ ...current.current, session: null })
       )
         account(latest, true)
     }
@@ -250,6 +258,7 @@ function App() {
   }
   useEffect(() => {
     const expire = () => {
+      if (!current.current) return
       account(null)
       notify('Session expired. Please sign in again.')
     }
@@ -585,6 +594,7 @@ function App() {
   return (
     <AppContext.Provider value={ctx}>
       <Navigation />
+      {profile && <SessionGuard key={profile.session.id} session={profile.session} />}
       <main className="wrap">
         {interrupted && (
           <div className="problem" role="alert">

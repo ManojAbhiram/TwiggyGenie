@@ -1,5 +1,7 @@
 export type Point = { city: string; lat: number; lng: number }
+export type Session = { id: string; remaining_ms: number }
 export type Profile = Point & {
+  session: Session
   email: string
   id: string
   address: string
@@ -139,8 +141,10 @@ export class Failure extends Error {
   }
 }
 let token = ''
+let sessionId = ''
 export function session(p: Profile | null) {
   token = p?.csrf || ''
+  sessionId = p?.session?.id || ''
 }
 export async function http(path: string, method = 'GET', params?: Params) {
   const sent = token
@@ -150,6 +154,7 @@ export async function http(path: string, method = 'GET', params?: Params) {
     signal: AbortSignal.timeout(44000),
     headers: {
       ...(params ? { 'Content-Type': 'application/json' } : {}),
+      ...(sessionId ? { 'X-Session-ID': sessionId } : {}),
       ...(token && method !== 'GET' ? { 'X-CSRF-Token': token } : {}),
     },
     body: params ? JSON.stringify(params) : undefined,

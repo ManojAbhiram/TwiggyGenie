@@ -1,0 +1,20 @@
+.modal:has(.session-warning) {
+  max-width: min(440px, 94vw);
+}
+.session-warning p {
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 16px 0;
+}
+.session-warning [role='timer'] {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.session-warning > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.session-warning button {
+  flex: 1 1 auto;
+}

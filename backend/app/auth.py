@@ -12,7 +12,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
-from sqlalchemy import delete, insert, select
+from sqlalchemy import case, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import db
@@ -23,6 +23,8 @@ from .services.commerce import invalidate, normalize_allergen
 router = APIRouter(prefix="/api", tags=["Account"])
 hasher = PasswordHasher()
 cookie = "twiggy_session"
+IDLE_SECONDS = 600
+MAX_WEB_AGE = 7 * 86400
 hits = defaultdict(deque)
 password_slots = asyncio.Semaphore(3)
 
@@ -126,13 +128,43 @@ def csrf(raw):
     return db.digest("csrf:" + raw)
 
 
+def session_info(row):
+    return {"id": row["id"], "remaining_ms": max(0, int((row["expires"] - time.time()) * 1000))}
+
+
+async def web_session(conn, raw, *, renew=False, expected=None):
+    """Read-only requests, including SSE and polling, never count as human activity."""
+    t = db.tokens.c
+    now = time.time()
+    active = (t.digest == db.digest(raw), t.kind == "web", t.expires > now)
+    if expected:
+        active += (t.id == expected,)
+    fields = (t.owner, t.id, t.expires)
+    if renew:
+        cap = t.created + MAX_WEB_AGE
+        expiry = case((cap < now + IDLE_SECONDS, cap), else_=now + IDLE_SECONDS)
+        stmt = update(db.tokens).where(*active).values(expires=expiry).returning(*fields)
+    else:
+        stmt = select(*fields).where(*active)
+    row = (await conn.execute(stmt)).mappings().first()
+    if not row:
+        raise Problem("UNAUTHORIZED", "Your session has expired. Sign in again.", 401)
+    return row
+
+
 async def current_user(request: Request):
     raw = request.cookies.get(cookie)
-    uid = await resolve(raw, ("web",))
-    if request.method not in ("GET", "HEAD") and not hmac.compare_digest(
+    if not raw or len(raw) > 256:
+        raise Problem("UNAUTHORIZED", "Sign in to continue.", 401)
+    writing = request.method not in ("GET", "HEAD")
+    if writing and not hmac.compare_digest(
         csrf(raw).encode(), request.headers.get("X-CSRF-Token", "").encode()
     ):
         raise Problem("CSRF", "Refresh your session, then try again.", 403)
+    async with db.transaction() if writing else db.engine.connect() as conn:
+        row = await web_session(conn, raw, renew=writing, expected=request.headers.get("X-Session-ID"))
+    uid = row["owner"]
+    request.state.session = session_info(row)
     request.state.uid = uid
     return uid
 
@@ -140,18 +172,33 @@ async def current_user(request: Request):
 User = Annotated[str, Depends(current_user)]
 
 
-def auth_info(uid, email, state, raw):
+def auth_info(uid, email, state, raw, session):
     return dict(
-        **state["profile"], id=uid, email=email, conversation_id=state["conversation_id"], csrf=csrf(raw)
+        **state["profile"],
+        id=uid,
+        email=email,
+        conversation_id=state["conversation_id"],
+        csrf=csrf(raw),
+        session=session,
     )
 
 
 async def login_cookie(conn, res, uid, email, state):
-    raw, _ = await issue(conn, uid, "web", 86400 * 7)
+    raw, row = await issue(conn, uid, "web", IDLE_SECONDS)
     res.set_cookie(
-        cookie, raw, max_age=86400 * 7, httponly=True, samesite="lax", secure=db.PRODUCTION, path="/"
+        cookie, raw, max_age=MAX_WEB_AGE, httponly=True, samesite="lax", secure=db.PRODUCTION, path="/"
     )
-    return auth_info(uid, email, state, raw)
+    return auth_info(uid, email, state, raw, session_info(row))
+
+
+@router.post("/auth/activity")
+async def activity(uid: User, request: Request):
+    return request.state.session
+
+
+@router.get("/auth/session")
+async def session_status(uid: User, request: Request):
+    return request.state.session
 
 
 @router.get("/cities")
@@ -196,17 +243,34 @@ async def login(body: Login, request: Request, response: Response):
     email = body.email.strip().lower()
     async with db.engine.connect() as conn:
         row = (await conn.execute(select(db.users).where(db.users.c.email == email))).first()
-    if row:
+    if row and row.password_hash:
         try:
             async with password_slots:
                 await asyncio.to_thread(
                     hasher.verify, row.password_hash, body.password.get_secret_value()
                 )
-            async with db.transaction() as conn:
-                return await login_cookie(conn, response, row.id, email, row.state)
+            # A password reset may have committed during Argon2 verification.
+            async with db.account_tx(row.id) as (conn, state):
+                latest = await conn.scalar(
+                    select(db.users.c.password_hash).where(db.users.c.id == row.id)
+                )
+                if latest == row.password_hash:
+                    return await login_cookie(conn, response, row.id, email, state)
         except VerificationError:
             pass
     raise Problem("LOGIN_FAILED", "Check your email and password.", 401)
+
+
+@router.post("/auth/logout-all")
+async def logout_all(uid: User, request: Request, response: Response):
+    async with db.account_tx(uid) as (conn, state):
+        await web_session(conn, request.cookies[cookie])
+        await conn.execute(delete(db.tokens).where(db.tokens.c.owner == uid))
+        state.pop("group", None)
+        state["turn_id"] = None
+        invalidate(state)
+    response.delete_cookie(cookie, path="/")
+    return {"ok": True}
 
 
 @router.post("/auth/logout")
@@ -231,7 +295,7 @@ async def profile(uid: User, request: Request):
         row = (
             await conn.execute(select(db.users.c.email, db.users.c.state).where(db.users.c.id == uid))
         ).first()
-    return auth_info(uid, row.email, row.state, request.cookies[cookie])
+    return auth_info(uid, row.email, row.state, request.cookies[cookie], request.state.session)
 
 
 @router.patch("/profile")
@@ -269,9 +333,10 @@ async def linked(uid: User):
 
 
 @router.post("/me/mcp-tokens")
-async def link(uid: User):
+async def link(uid: User, request: Request):
     throttle(("link", uid), 10)
-    async with db.transaction() as conn:
+    async with db.account_tx(uid) as (conn, _):
+        await web_session(conn, request.cookies[cookie])
         raw, t = await issue(conn, uid, "linked", 3600)
     return {"token": raw, **public_info(t)}
 
