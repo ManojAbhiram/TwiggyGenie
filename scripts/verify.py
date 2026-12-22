@@ -197,6 +197,7 @@ def release_checks(args, work):
                 "both",
                 "--limit",
                 "40",
+                "--supplemental",
                 "--output",
                 output,
                 cwd=BACKEND,

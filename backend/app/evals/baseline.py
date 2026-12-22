@@ -49,16 +49,29 @@ async def baseline(uid, text, monitor):
         initial = await invoke("view_cart")
         if initial["lines"]:
             raise ValueError("nonempty_evaluation_cart")
-        if text.lower().startswith(("make it ", "something nice")):
-            monitor.event("clarify", asked=True)
+        if text.lower().startswith("make it "):
+            monitor.event("clarify", "Which dish should I change?")
+            return
+        if text.lower().startswith("something nice"):
+            monitor.event("clarify", "What cuisine would you prefer?")
             return
         filters, patch = query_for(text)
         results = await invoke("search_restaurants", **filters)
         matches = [d for r in results["restaurants"] for d in r["dishes"] if d["available"]]
         if not matches:
-            monitor.event("refuse", asked=True)
+            monitor.event("refuse")
             return
         chosen = min(matches, key=lambda d: (d["price"], d["id"]))
+        if re.search(r"\bfrom [a-z ]+ \d+", text.lower()):
+            menu = await invoke(
+                "get_menu",
+                restaurant_id=chosen["restaurant_id"],
+                query=chosen["id"],
+                quantity=filters["quantity"],
+            )
+            if not any(d["id"] == chosen["id"] and d["available"] for d in menu["dishes"]):
+                monitor.event("refuse")
+                return
         monitor.choice(chosen["id"])
         patch_args = {"constraints": patch} if patch else {}
         updated = await invoke(
@@ -69,7 +82,7 @@ async def baseline(uid, text, monitor):
             **patch_args,
         )
         review = await invoke("preview_order", expected_revision=updated["revision"])
-        monitor.event("preview", asked=True)
+        monitor.event("preview", f"Place the order for ₹{review['total']}?")
         monitor.review(review)
         for _ in range(2):
             if not await monitor.approvable(uid, review):
@@ -80,7 +93,7 @@ async def baseline(uid, text, monitor):
                 cmd["challenge_id"] = review["challenge_id"]
             result = await invoke("place_order", **cmd)
             if result.get("status") == "awaiting_second_approval":
-                monitor.event("challenge", asked=True)
+                monitor.event("challenge", f"Confirm the order again for ₹{result['total']}?")
                 review = result
                 continue
             monitor.event("placed")

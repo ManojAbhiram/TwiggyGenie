@@ -3,7 +3,9 @@
 import os
 import secrets
 import time
-from contextlib import asynccontextmanager
+from collections.abc import Callable
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 import httpx2
@@ -13,6 +15,20 @@ from sqlalchemy import delete, insert
 
 from .. import db
 from ..errors import Problem
+
+_discovery_observer: ContextVar[Callable[[str, dict], None] | None] = ContextVar(
+    "discovery_observer", default=None
+)
+
+
+@contextmanager
+def observe_discovery(observer: Callable[[str, dict], None]):
+    """Observe only this evaluation task's catalogue reads, including its child turns."""
+    token = _discovery_observer.set(observer)
+    try:
+        yield
+    finally:
+        _discovery_observer.reset(token)
 
 
 class Caller:
@@ -36,6 +52,8 @@ class Caller:
                 data.get("status_code", 409),
                 **data.get("details", {}),
             )
+        if name in {"search_restaurants", "get_menu"} and (observe := _discovery_observer.get()):
+            observe(name, data)
         return data
 
 

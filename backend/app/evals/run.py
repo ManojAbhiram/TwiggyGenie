@@ -19,7 +19,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .. import auth, db
 from ..agent.settings import resolve_route
 from ..errors import Problem
-from .checks import Oracle
+from .checks import Oracle, supplemental_cases
 from .report import save, summarize, write_summary
 from .scenario import journey
 
@@ -44,6 +44,11 @@ def parse(argv=None):
         "--limit", type=int, default=40, help="Number of selected cases per arm, 1 to 40."
     )
     parser.add_argument("--arm", choices=("agent", "baseline", "both"), default="agent")
+    parser.add_argument(
+        "--supplemental",
+        action="store_true",
+        help="Also run four separately scored scenarios for approvals, injection and quantity.",
+    )
     parser.add_argument(
         "--output", type=Path, help="New .json report path. Also writes an adjacent .md summary."
     )
@@ -136,12 +141,13 @@ def configure(opts, oracle):
         "release": release_id(),
         "fixtures": fingerprint,
         "ids": ids[: opts.limit],
+        "supplemental": opts.supplemental,
         "arms": arms,
         "provider": provider,
         "model": model,
         "live": opts.live,
         "base_url": base,
-        "script": "first-choice-v1",
+        "script": "first-choice-v2",
         "clock": os.getenv("TWIGGY_MINUTE_SECONDS", "60"),
     }
 
@@ -169,6 +175,8 @@ def open_run(path, config, resume):
         "cases": [],
         "pending": None,
     }
+    if config.get("supplemental"):
+        run["supplemental_cases"] = []
     with path.open("x", encoding="utf-8") as handle:
         json.dump(run, handle)
     return run
@@ -191,10 +199,11 @@ async def evaluate(opts, config, oracle, path):
     await verify_database(oracle)
     run = open_run(path, config, opts.resume)
     cases = {i: oracle.intents[i] for i in config["ids"]}
-    settled = {(r["id"], r["arm"]) for r in run["cases"]}
+    extra = supplemental_cases(oracle.intents) if config["supplemental"] else {}
+    settled = {(r["id"], r["arm"]) for r in run["cases"] + run.get("supplemental_cases", [])}
     try:
         async with httpx.AsyncClient(base_url=config["base_url"], timeout=15, trust_env=False) as client:
-            for case_id, case in cases.items():
+            for case_id, case in (cases | extra).items():
                 for arm in config["arms"]:
                     if (case_id, arm) in settled:
                         continue
@@ -245,7 +254,10 @@ async def evaluate(opts, config, oracle, path):
                             4,
                             "A turn may have committed. Check the outstanding operation before retrying.",
                         )
-                    run["cases"].append(row)
+                    if case_id in extra:
+                        run["supplemental_cases"].append(row)
+                    else:
+                        run["cases"].append(row)
                     run["pending"] = None
                     save(path, run)
                     if not opts.json:
@@ -271,7 +283,7 @@ async def evaluate(opts, config, oracle, path):
             ) from exc
         raise
     finally:
-        summarize(run, cases)
+        summarize(run, cases, extra)
         save(path, run)
         write_summary(path, run)
     return run
@@ -288,8 +300,14 @@ async def cli(opts):
         run = await evaluate(opts, config, oracle, path)
     finally:
         await db.engine.dispose()
-    print(json.dumps({"output": str(path), "metrics": run["metrics"]}, indent=None if opts.json else 2))
-    return int(any(r["status"] == "failed" for r in run["cases"]))
+    result = {"output": str(path), "metrics": run["metrics"]}
+    if opts.supplemental:
+        result["supplemental_metrics"] = run["supplemental_metrics"]
+    print(json.dumps(result, indent=None if opts.json else 2))
+    return int(
+        any(r["status"] == "failed" for r in run["cases"])
+        or any(r["status"] != "passed" for r in run.get("supplemental_cases", []))
+    )
 
 
 def main(argv=None):
