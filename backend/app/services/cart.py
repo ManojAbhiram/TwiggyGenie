@@ -8,7 +8,16 @@ from app.errors import Problem
 
 from . import orders
 from .catalogue import Catalogue
-from .rules import MESSAGES, effective, evaluate, exceeds, meal_blocks, patch_budget, patch_restrictions
+from .rules import (
+    MESSAGES,
+    effective,
+    evaluate,
+    exceeds,
+    meal_blocks,
+    patch_budget,
+    patch_restrictions,
+    rejected_edit_limits,
+)
 from .schemas import Edit, Place, Preview
 
 DECISION_TTL = 300
@@ -223,9 +232,9 @@ def edit_cart(state: dict, edit: Edit, catalogue: Catalogue, now: float) -> dict
     meal = replacement_limits if replacement_limits is not None else state.get("constraints", {})
     reducing = edit.operation == "set" and edit.quantity < state.get("lines", {}).get(edit.dish_id, 0)
     corrective = reducing or edit.operation in {"remove", "restrict"}
+    patch = edit.constraints.model_dump(exclude_none=True) if edit.constraints else {}
     try:
-        if edit.constraints:
-            patch = edit.constraints.model_dump(exclude_none=True)
+        if patch:
             tighten = edit.operation == "restrict" or bool(patch.get("unverified_exclusion"))
             meal = patch_restrictions(state, patch, tighten=tighten)
             meal = patch_budget(state, meal, patch, clamp=tighten or bool(meal_blocks(meal)))
@@ -238,24 +247,7 @@ def edit_cart(state: dict, edit: Edit, catalogue: Catalogue, now: float) -> dict
         # Any increase, preview or placement still has to pass full validation.
         summary = _summary(trial, catalogue)[0] if corrective else _validate(trial, catalogue)
     except Problem as exc:
-        # Keep safety limits even when another part of the edit needs permission.
-        # Existing lines stay removable, and checkout rechecks them against these limits.
-        retained = meal
-        if state.get("lines"):
-            retained = dict(state.get("constraints", {}))
-            for key in (
-                "exclude_allergens",
-                "diet",
-                "max_eta",
-                "unverified_exclusion",
-                "incompatible_diets",
-            ):
-                if key in meal:
-                    retained[key] = meal[key]
-            # A failed batch must not allow its next attempt to omit the
-            # tighter spending cap and succeed without a new budget approval.
-            if edit.operation == "add_many" and "max_total" in meal:
-                retained.update(max_total=meal["max_total"], inclusive=meal.get("inclusive", True))
+        retained = rejected_edit_limits(state, patch, meal)
         changed = retained != state.get("constraints", {})
         if changed:
             state.update(constraints=retained, revision=state.get("revision", 0) + 1)

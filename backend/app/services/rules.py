@@ -129,22 +129,40 @@ def patch_budget(state: dict, limits: dict, patch: dict, *, clamp: bool = False)
             active["max_total"],
             active["inclusive"],
         ):
-            if not clamp:
-                raise Problem(
-                    "BUDGET_EXCEEDED",
-                    "Approve a new limit before raising this meal's budget.",
-                    proposed_total=cap,
-                    proposed_inclusive=inclusive,
-                    budget=active["max_total"],
-                    inclusive=active["inclusive"],
-                )
-            cap, inclusive = active["max_total"], active["inclusive"]
+            if clamp:
+                # effective() already enforces the existing meal or profile cap.
+                # A denied increase must not copy a profile default into the meal.
+                return limits
+            raise Problem(
+                "BUDGET_EXCEEDED",
+                "Approve a new limit before raising this meal's budget.",
+                proposed_total=cap,
+                proposed_inclusive=inclusive,
+                budget=active["max_total"],
+                inclusive=active["inclusive"],
+            )
         return {**limits, "max_total": cap, "inclusive": inclusive}
     return limits
 
 
 def patch_limits(state: dict, patch: dict, *, browsing: bool = False) -> dict:
     return patch_budget(state, patch_restrictions(state, patch), patch, clamp=browsing)
+
+
+def rejected_edit_limits(state: dict, patch: dict, attempted: dict) -> dict:
+    """Retain hard limits even when a conflicting preference stopped the original merge."""
+    if not patch:
+        return state.get("constraints", {})
+    # A failed swap cannot change the spice of the entire bag. On the first
+    # add keep a valid spice range if the original merge reached that point.
+    spice = ("min_spice", "max_spice")
+    hard = {k: v for k, v in patch.items() if k not in spice}
+    if not state.get("lines"):
+        hard.update({k: attempted[k] for k in spice if k in attempted})
+    # Rebuild from the submitted exclusions even if the first merge failed.
+    # Incompatible diets block checkout just as they do for an explicit restriction.
+    retained = patch_restrictions(state, hard, tighten=True)
+    return patch_budget(state, retained, hard, clamp=True)
 
 
 MESSAGES = {

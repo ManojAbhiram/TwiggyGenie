@@ -379,14 +379,16 @@ def test_replacement_keeps_pending_meal_cap():
         dish_id="D2114",
         constraints={"max_total": 300, "inclusive": False},
     )
-    assert call(state, "view_cart")["total"] == 343
+    pending = call(state, "view_cart")
+    assert pending["total"] == 343 and pending["budget"] == 300 and pending["warnings"]
+    assert pending["revision"] == offer["revision"] == 2
     new = call(
         state,
         "add_to_cart",
         operation="replace_restaurant",
         lines=offer["lines"],
         decision_id=offer["decision_id"],
-        expected_revision=1,
+        expected_revision=offer["revision"],
     )
     assert new["total"] == 272 and new["budget"] == 300
     reject(

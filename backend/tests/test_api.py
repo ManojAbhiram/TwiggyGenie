@@ -355,7 +355,7 @@ def test_profile_and_configuration(origin):
 
 
 def test_chat_cart_and_linked_mcp_share_safety_state(origin):
-    """Exercise all four audit failures against a real loopback server and user session."""
+    """Verify that both channels enforce the latest restrictions in the same user session."""
     with httpx.Client(base_url=origin, trust_env=False, timeout=30) as c:
         user, _ = signup(c)
         cid = user["conversation_id"]
@@ -416,3 +416,28 @@ def test_chat_cart_and_linked_mcp_share_safety_state(origin):
         review = mcp("view_cart")["preview"]
         assert {d["dish_id"]: d["quantity"] for d in review["lines"]} == {"D0001": 2, "D0005": 1}
         assert review["total"] == 972 and not c.get("/api/orders").json()["orders"]
+
+        # A failed external edit must still protect the next typed request.
+        mcp("add_to_cart", operation="start_new_order", expected_revision=cart()["revision"])
+        assert turn("order D0001")["outcome"] == "preview"
+        failed = mcp("add_to_cart", dish_id="D0005", constraints={"max_total": 500})
+        assert failed["code"] == "BUDGET_EXCEEDED"
+        assert cart()["budget"] == 500 and not cart()["preview"]
+        assert turn("add D0005")["outcome"] == "clarify"
+        assert cart()["total"] == 343 and not cart()["preview"]
+        assert mcp("add_to_cart", dish_id="D0005")["code"] == "BUDGET_EXCEEDED"
+
+        mcp("add_to_cart", operation="start_new_order", expected_revision=cart()["revision"])
+        added = mcp("add_to_cart", dish_id="D0003", constraints={"min_spice": 1})
+        failed = mcp(
+            "add_to_cart",
+            operation="set_constraints",
+            expected_revision=added["revision"],
+            constraints={"max_spice": 0, "exclude_allergens": ["gluten"]},
+        )
+        assert failed["code"] == "SPICE_CONFLICT"
+        assert cart()["constraints"]["exclude_allergens"] == ["gluten"]
+        assert turn("review my cart")["outcome"] == "refuse"
+        assert mcp("add_to_cart", dish_id="D0003")["code"] == "ALLERGEN_CONFLICT"
+        assert mcp("preview_order")["code"] == "ALLERGEN_CONFLICT"
+        assert not cart()["preview"] and not c.get("/api/orders").json()["orders"]
