@@ -21,7 +21,9 @@ Twiggy Genie is a simulated food-ordering service for six Indian cities. Custome
 | Evaluation | Genie Local and cheapest eligible baseline on 40 supplied rows each | [Results](reports/local.md) · [Traces](reports/local.json) |
 | Additional features | Voice drafts, speech playback, repeat meals, group invites and contextual suggestions | [Walkthrough](docs/SUBMISSION.md) |
 
-The built-in assistant works without a model key. Six optional adapters have simulated integration coverage. Public deployment and live provider validation remain open.
+The built-in assistant works without a model key. Six optional adapters have simulated integration coverage. Live provider validation requires authorized credentials.
+
+For the hosted setup, see [Oracle Cloud deployment and recovery](docs/ORACLE_CLOUD.md). One Hyderabad Micro VM runs the application and PostgreSQL behind Nginx with automatic HTTPS certificate renewal.
 
 ## Try it on Windows
 

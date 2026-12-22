@@ -2,6 +2,8 @@
 
 One Python process serves React, the API and MCP. Orders are simulated. Run commands from the repository root unless indicated.
 
+For the Hyderabad Micro instance, see [Oracle Cloud deployment and recovery](ORACLE_CLOUD.md). The hosted setup uses PostgreSQL and terminates HTTPS at Nginx.
+
 ## Start and check readiness
 
 Use [Python 3.13, Node.js 22.12 and npm](../README.md#installation-from-source). Activate the virtual environment. Check `DATABASE_URL` privately before starting. Shell values override the root `.env` ([template](../.env.example)).
