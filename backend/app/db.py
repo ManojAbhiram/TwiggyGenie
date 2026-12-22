@@ -65,8 +65,15 @@ users = Table(
     Column("id", String(48), primary_key=True),
     Column("email", String(254), unique=True),
     Column("password_hash", String),
+    Column("google_sub", String(255), unique=True, index=True),
     Column("expires", Float, index=True),
     Column("state", JSON, nullable=False),
+)
+google_flows = Table(
+    "google_flows",
+    meta,
+    Column("digest", String(64), primary_key=True),
+    Column("expires", Float, nullable=False, index=True),
 )
 
 
@@ -83,6 +90,16 @@ tokens = Table(
     Column("kind", String, nullable=False),
     Column("created", Float, nullable=False),
     Column("expires", Float, index=True, nullable=False),
+)
+order_mail = Table(
+    "order_mail",
+    meta,
+    Column("id", String(64), primary_key=True),
+    owner(),
+    Column("order_id", String(48), nullable=False),
+    Column("event", String(16), nullable=False),
+    Column("due", Float, nullable=False, index=True),
+    Column("attempts", Integer, nullable=False),
 )
 requests = Table(
     "operations",
@@ -201,5 +218,6 @@ async def cleanup():
     async with transaction() as conn:
         now = time.time()
         await conn.execute(delete(tokens).where(tokens.c.expires < now))
+        await conn.execute(delete(google_flows).where(google_flows.c.expires < now))
         await conn.execute(delete(users).where(users.c.expires < now))
         await conn.execute(delete(requests).where(requests.c.created < now - 7 * 86400))
