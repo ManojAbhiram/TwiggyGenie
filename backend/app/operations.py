@@ -5,7 +5,7 @@ import time
 
 from sqlalchemy import insert, select, update
 
-from . import db
+from . import db, notifications
 from .errors import Problem
 from .services.commerce import execute
 
@@ -95,10 +95,20 @@ async def operate(uid, name, args, *, credential=None, first_party=False):
             and not args.get("decision_id")
         ):
             raise Problem("DECISION_REQUIRED", "Use the current review to approve or decline.", 422)
+        oid = args.get("order_id")
+        prior_order = (
+            state.get("orders", {}).get(oid.strip())
+            if name == "cancel_order" and isinstance(oid, str)
+            else None
+        )
+        already_cancelled = prior_order and prior_order["schedule"][-1]["status"] == "CANCELLED"
         try:
             outcome = {"status": "completed", "result": execute(state, name, args)}
         except Problem as exc:
             outcome = {"status": "failed", "result": exc.body(), "http_status": exc.status}
+        else:
+            if name == "place_order" or (name == "cancel_order" and not already_cancelled):
+                await notifications.enqueue(conn, uid, state, outcome["result"])
         if rid is not None:
             await record(conn, uid, rid, signature, outcome)
     return unwrap(outcome)

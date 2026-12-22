@@ -12,7 +12,7 @@ from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
-from . import auth, db, google, mail, recovery, seed
+from . import auth, db, google, mail, notifications, recovery, seed
 from .agent import settings
 from .api import chat, commerce, groups, recommendations
 from .errors import Problem
@@ -27,7 +27,7 @@ async def lifespan(app):
     db.secret_key()
     await seed.load()
     try:
-        async with mcp.session_manager.run():
+        async with mcp.session_manager.run(), notifications.worker():
             yield
     finally:
         await db.engine.dispose()
