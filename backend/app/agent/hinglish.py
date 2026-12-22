@@ -22,7 +22,7 @@ _HI = re.compile(
     r"\b(?:haan|nahi|nahin|mera|meri|mere|mujhe|mujhko|mereko|chahiye|chahie|kuch|bhi|hai|hain|hoon|"
     r"karo|kardo|karna|dikhao|dikha|batao|bhej|bata|hatao|hatana|badlo|badal|rakh|lao|kahan|"
     r"teekha|teekhi|tikha|tikhi|mirch|jaldi|halka|halki|sasta|sasti|khana|khaana|nashta|"
-    r"bina|mat|rupaye?|rupe|wal[aei]|waala|ke|ki|mein|isko|isse|yeh|usko|uski|aur|pehla|dusra|kar do|kam spicy)\b"
+    r"bina|mat|rupaye?|rupe|wal[aei]|waala|ke|ki|mein|isko|isse|yeh|usko|uski|aur|ya|pehla|dusra|kar do|kam spicy)\b"
 )
 
 _WORDS = {
@@ -86,16 +86,21 @@ def normalize(text: str) -> tuple[str, bool]:
         r"(?:(?:mera |meri )?(?:cart|order) )?(?:review|preview|checkout)(?: karo| kar do| kardo)?", text
     ):
         return "review", True
-    if re.search(
-        r"\b(?:order|delivery) (?:kaha[n]?|kab|kidhar)\b|\b(?:kahan|kidhar) hai (?:mera )?order\b", text
-    ):
-        return "track my order", True
+    text = re.sub(
+        r"\b(?:order|delivery) (?:kaha[n]?|kab|kidhar)\b|\b(?:kahan|kidhar) hai (?:mera )?order\b",
+        "track my order",
+        text,
+    )
     text = re.sub(
         r"\b(\d+) (min(?:ute)?s?|ghant[ae]) se (?:kam|pehle)\b",
         lambda m: f"under {m[1]} {'hours' if m[2].startswith('g') else 'minutes'}",
         text,
     )
     text = re.sub(r"\b\w+\b", lambda m: _WORDS.get(m[0], m[0]), text)
+    text = re.sub(r"\b(?:mera|meri) (budget|limit|diet)\b", r"my \1", text)
+    text = re.sub(
+        r"\b(?:main|mai) (veg(?:etarian)?|jain|eggetarian) (?:hoon|hu|hun)\b", r"i am \1", text
+    )
     text = re.sub(
         r"\b(?:pichli|pichhli|last) (?:baar|bar|time) (?:wala|waala|wali|jaisa)\b",
         "same as last time",
@@ -105,7 +110,9 @@ def normalize(text: str) -> tuple[str, bool]:
     text = re.sub(r"\b(?:wahi|wohi|vahi) (?:purana |pichla )?order\b", "my last order", text)
     text = re.sub(r"\b(?:aadhe?|aadha) ghante?\b", "30 minutes", text)
     text = re.sub(r"\bek ghant[ae]\b", "60 minutes", text)
-    text = re.sub(_PRICE + r"\s*(?:se (?:kam|neeche|niche)|ke neeche)\b", r"under \1", text)
+    text = re.sub(
+        _PRICE + r"\s*(?:se (?:kam|neeche|niche)|ke neeche)(?: mein| me)?\b", r"under \1", text
+    )
     text = re.sub(_PRICE + r"\s*(?:tak|ke (?:andar|ander|andar hi)|mein|me)\b", r"within \1", text)
     text = re.sub(r"\b(?:rupaye?|rupaiye|rupe)\b", "rupees", text)
     text = re.sub(
@@ -129,7 +136,7 @@ def normalize(text: str) -> tuple[str, bool]:
     text = re.sub(rf"\b({item}) ke bina\b", r"without \1.", text)
     text = re.sub(rf"\bbina ({item})(?: ke)?\b", r"without \1.", text)
     text = re.sub(
-        rf"\b({item}) (?:(?:se )?allergy(?: hai)?|(?:nahi|nahin)(?: chahiye)?|mat (?:dalna|daalna|dena))\b",
+        rf"\b({item}) (?:(?:se |ki )?allergy(?: hai)?|(?:nahi|nahin)(?: chahiye)?|mat (?:dalna|daalna|dena))\b",
         r"without \1.",
         text,
     )
