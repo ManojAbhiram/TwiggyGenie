@@ -55,10 +55,38 @@ The `twiggy-cert.timer` service schedule checks both certificates every six hour
 
 Sign in again after switching hosts. Configure external MCP clients with `https://twiggygenie-abhiram.run.place/mcp` directly. If enabling Google sign-in, register `https://twiggygenie-abhiram.run.place/api/auth/google/callback`.
 
+## Continuous deployment from main
+
+The [GitHub workflow](../.github/workflows/checks.yml) runs CI on pushes and pull requests. Only a push to `main` in `ManojAbhiram/TwiggyGenie` can start the `deploy` job. The full `checks` job, including browser checks, evaluation and the Docker build, must succeed first. A pull request, tag, branch deletion or push to any other branch cannot deploy.
+
+The Micro makes outbound requests to GitHub. Every 90 seconds it compares the installed revision with `refs/heads/main`. When they differ, it checks the public Actions API for the latest push run at that exact commit. It requires successful checks and an active deployment job. The workflow has read-only repository access. It needs no SSH key, mail password or OAuth secret.
+
+The [release service](../deploy/oci/release.py) builds from the verified commit, checks a temporary loopback container, then rechecks the main revision and run before switching Nginx. The database stays online. The permanent app reports its revision at [`/healthz`](https://twiggygenie-abhiram.run.place/healthz). GitHub waits up to 20 minutes for the exact revision, all six cities, the homepage and both account options. The temporary container cannot report a final revision.
+
+### Install on a replacement host
+
+1. Complete the initial Micro deployment and domain setup. Configure the production providers in `/opt/twiggygenie/.env` following the [account guide](ACCOUNT_ACCESS.md). Keep the production URL, database credentials and encryption key intact. `SMTP_FROM` must contain a single bare email address.
+2. Transfer the reviewed [installer](../deploy/oci/install-cd.sh) and [release service](../deploy/oci/release.py) together into a root-controlled directory. From that directory run `sudo bash install-cd.sh`. The installer configures the timer and preserves the initial revision. The next qualifying push initiates rollout.
+3. Monitor [Actions](https://github.com/ManojAbhiram/TwiggyGenie/actions/workflows/checks.yml) and the VM.
+
+```bash
+sudo systemctl list-timers twiggy-release.timer
+sudo journalctl -u twiggy-release.service -n 50 --no-pager
+sudo cat /opt/twiggygenie/active-sha
+curl -fsS https://twiggygenie-abhiram.run.place/healthz
+```
+
+### Handle failed deployments
+
+- If the build or candidate check fails, the previous container remains active. A failure during the switch triggers restoration of the previous Compose override and application image. Check the journal and live revision before retrying.
+- If main moves or CI is cancelled, the VM drops the stale candidate. For a transient failure on the current main commit, rerun the failed GitHub job after diagnosing the cause. For an application regression, revert the change on main and let CI verify the revert.
+- The VM requires fast-forward history and holds changes under `backend/migrations` for a planned database migration. Back up and verify a compatible restore before schema changes. Never assume switching application images will reverse a migration.
+- The VM retains its trusted Compose configuration, service installer and credentials separately from the release image. Review host-level changes separately and reinstall the two CD files when updating the service. The timer requires the repository and its Actions metadata to remain publicly readable.
+
 ## Operate and recover
 
 - **Access**. When the administrator's IP changes, rebuild the ZIP with the same key and the new address. Apply only a plan that updates the dedicated security list as expected. SSH key changes in metadata do not update an existing guest automatically.
 - **Configuration**. Keep `/opt/twiggygenie/.env` readable only by root. Recreate the app after editing provider settings with `sudo sh -c 'cd /opt/twiggygenie/src && docker compose -p twiggygenie up -d app'`. Keep the project name to reuse the correct database volume.
 - **Backups**. Export PostgreSQL with `pg_dump` to protected off-host storage and secure the encryption key separately. Verify recovery in an isolated database. Follow the [migration and recovery guide](OPERATIONS.md) before deploying schema changes.
 - **Build errors**. If the release archive digest changes, verify the release contents against the pinned Git commit before updating the checksum. GitHub can [change archive compression](https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives). Keep checksum verification enabled.
-- **Updates**. Cloud-init executes the bootstrap script on first boot. Updating the ZIP alone does not roll out new code. For an application update, transfer a reviewed bootstrap script with an updated release and digest to the host, take a backup, then run it as root. Confirm the public URL and recheck readiness. Preserve the database volume and secrets during rollback.
+- **Updates**. Cloud-init runs once on first boot. Use the main-branch pipeline for application updates. Rerunning the bootstrap script on a CD host can overwrite the installed Compose override.

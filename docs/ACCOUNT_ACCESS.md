@@ -19,6 +19,7 @@ Password registration and sign-in work on their own. Google sign-in and outgoing
    | --- | --- |
    | `http://127.0.0.1:8077` | `http://127.0.0.1:8077/api/auth/google/callback` |
    | `https://orders.example.com` | `https://orders.example.com/api/auth/google/callback` |
+   | `https://twiggygenie-abhiram.run.place` | `https://twiggygenie-abhiram.run.place/api/auth/google/callback` |
 
 4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the Python server. Restart and confirm `google` is `true`.
 5. From the configured origin choose **Sign in → Continue with Google**. Use a test identity and finish within five minutes in the same browser. Check **Email verified** and **Google connected** in your profile. Review delivery details, then sign out and repeat to confirm your profile persists.
