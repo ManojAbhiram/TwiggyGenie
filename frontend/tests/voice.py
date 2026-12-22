@@ -197,6 +197,30 @@ def check(browser, url):
     button("Stop listening").click()
     expect(draft).to_have_value("Show me dosa")
     assert not turns
+    button("Start listening").click()
+    page.evaluate("mockVoice.engine.onerror({error:'network'}); mockVoice.engine.onend()")
+    expect(draft).to_be_focused()
+    expect(draft).to_have_value("Show me dosa")
+    expect(page.locator(".voice-tools")).to_contain_text("message field")
+    button("Close voice controls").click()
+    page.evaluate("""() => {
+      const R = window.SpeechRecognition
+      R.prototype.processLocally = false
+      R.available = async () => 'downloadable'
+      R.install = async ({langs,processLocally}) => {
+        mockVoice.install = langs[0]
+        return processLocally
+      }
+    }""")
+    button("Voice controls").click()
+    expect(button("Download English pack")).to_be_visible()
+    assert not page.evaluate("Boolean(mockVoice.install)")
+    button("Download English pack").click()
+    button("Listen on device").click()
+    assert page.evaluate("mockVoice.engine.processLocally && mockVoice.engine.lang === 'en-IN'")
+    page.evaluate("dictate('without peanuts'); mockVoice.engine.onend()")
+    expect(draft).to_have_value("Show me dosa without peanuts")
+    assert not turns
     draft.fill("Show me vegetarian dosa")
     button("Ask Genie").click()
     expect(button("Read latest reply")).to_be_enabled(timeout=18000)

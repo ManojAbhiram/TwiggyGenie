@@ -4,6 +4,8 @@ import { StatefulButton as Button } from '../components/ui/controls'
 import { useApp } from '../lib/context'
 import {
   appendDictation,
+  keyboardDictation,
+  localSpeech,
   speechInput,
   speechIssue,
   spokenReply,
@@ -18,6 +20,10 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
   const [listening, listen] = useState(false)
   const [speaking, speak] = useState(false)
   const [notice, announce] = useState('')
+  const [pack, setPack] = useState<Awaited<ReturnType<typeof localSpeech>>>()
+  const [installing, setInstalling] = useState(false)
+  const [fallback, setFallback] = useState(false)
+  const generation = useRef(0)
   const mic = useRef<Recognition | null>(null)
   const speech = useRef<SpeechSynthesisUtterance | null>(null)
   const timeout = useRef<number | undefined>(undefined)
@@ -42,10 +48,44 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
     listen(false)
   }
   function close() {
+    generation.current++
+    setInstalling(false)
+    setFallback(false)
+    setPack(undefined)
     abort()
     silence()
     announce('')
     expand(false)
+  }
+  useEffect(() => {
+    if (!expanded || !Engine || !window.isSecureContext) return
+    let active = true
+    void localSpeech(Engine).then((result) => {
+      if (active) setPack(result)
+    })
+    return () => {
+      active = false
+    }
+  }, [expanded, Engine])
+
+  async function installPack() {
+    if (!Engine?.install || !pack || installing || mic.current) return
+    const current = generation.current
+    setInstalling(true)
+    announce('Downloading the English speech pack…')
+    try {
+      const installed = await Engine.install({ langs: [pack.lang], processLocally: true })
+      if (current !== generation.current) return
+      if (!installed) throw new Error()
+      setPack({ ...pack, ready: true })
+      announce('English pack ready. Choose Listen on device and repeat your message.')
+    } catch {
+      if (current !== generation.current) return
+      setFallback(true)
+      announce('The speech pack could not be installed.')
+    } finally {
+      if (current === generation.current) setInstalling(false)
+    }
   }
   useEffect(() => {
     function visible() {
@@ -72,15 +112,18 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
     }
   }, [busy])
 
-  function dictate() {
-    if (!Engine || mic.current || busy || interrupted) return
+  function dictate(local = false) {
+    if (!Engine || mic.current || busy || interrupted || installing) return
+    if (local && !pack?.ready) return
+    setFallback(false)
     silence()
     announce('Listening…')
     listen(true)
     try {
       const engine = new Engine()
       mic.current = engine
-      engine.lang = 'en-IN'
+      engine.lang = local && pack ? pack.lang : 'en-IN'
+      if (local) engine.processLocally = true
       engine.continuous = false
       engine.interimResults = true
       let final = ''
@@ -99,6 +142,10 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
         clearTimeout(timeout.current)
         listen(false)
         announce(speechIssue(error))
+        if (['network', 'service-not-allowed', 'language-not-supported'].includes(error)) {
+          setFallback(true)
+          if (!pack) input.current?.focus()
+        }
       }
       engine.onend = () => {
         if (mic.current !== engine) return
@@ -119,6 +166,7 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
       }, 30000)
     } catch {
       abort()
+      setFallback(true)
       announce(speechIssue('unavailable'))
     }
   }
@@ -201,8 +249,8 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
           {!!Engine && window.isSecureContext && (
             <Button
               className={listening ? 'outline danger' : 'primary'}
-              onClick={listening ? stop : dictate}
-              disabled={!listening && (busy || !!interrupted)}
+              onClick={listening ? stop : () => dictate()}
+              disabled={!listening && (busy || !!interrupted || installing)}
             >
               {listening ? (
                 <>
@@ -215,6 +263,19 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
                   Start listening
                 </>
               )}
+            </Button>
+          )}
+          {pack && !listening && (
+            <Button
+              className="outline"
+              disabled={busy || !!interrupted || installing}
+              onClick={() => (pack.ready ? dictate(true) : void installPack())}
+            >
+              {pack.ready
+                ? 'Listen on device'
+                : installing
+                  ? 'Downloading…'
+                  : 'Download English pack'}
             </Button>
           )}
           {voiceOutput && (
@@ -234,6 +295,12 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>) {
           )}
         </div>
         <small role="status">{notice}</small>
+        {pack && !listening && (
+          <small>
+            On-device dictation uses an English language pack and keeps audio on this device.
+          </small>
+        )}
+        {(fallback || !Engine) && <small>{keyboardDictation(navigator.platform)}</small>}
       </section>
     ),
   }
