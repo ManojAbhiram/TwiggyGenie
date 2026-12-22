@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   CircleCheck,
+  SlidersHorizontal,
+  TriangleAlert,
   Clock,
   MapPin,
   Minus,
@@ -15,6 +17,15 @@ import { StatefulButton as Button } from '../components/ui/controls'
 import { BentoGridItem } from '../components/ui/layout'
 import { api, errorText, money, when, pic, type Order, type Cart } from '../lib/api'
 import { useApp } from '../lib/context'
+import {
+  activeDecision,
+  cartBlocked,
+  excludedIngredients,
+  listNames,
+  mealBlocked,
+  mealDetails,
+} from '../lib/meal'
+import '../meal.css'
 
 const status = (s: string) =>
   s
@@ -36,26 +47,31 @@ export function Bag() {
     reload,
     interrupted,
     busy,
+    draft,
     notify,
     send,
     type,
     panel,
     selected,
   } = useApp()
-  const review = cart.preview,
-    proposal = cart.proposal
-  const decision = review || proposal
+  const { cap, labels, exclusions, temporary, unverified, summary } = mealDetails(cart, profile)
+  const blocked = cartBlocked(cart)
+  const unsent = !!draft.trim()
+  const decision = cart.preview || cart.proposal
   const heading = useRef<HTMLHeadingElement>(null)
   const [time, tick] = useState(() => Date.now())
-  const [locked, protect] = useState(true)
-  const expired = !!decision && decision.expires_at * 1000 < time
+  const [ready, allow] = useState<string>()
+  const locked = !decision || ready !== decision.decision_id
+  const expired = !!decision && decision.expires_at * 1000 <= time
+  const review = !old && activeDecision(cart, time) ? cart.preview : null
+  const proposal = activeDecision(cart, time) ? cart.proposal : null
   const second = review?.status === 'awaiting_second_approval'
   const pending = busy || !!interrupted
   useEffect(() => {
     if (!decision) return
     tick(Date.now())
     const timer = setInterval(() => tick(Date.now()), 1000)
-    const delay = window.setTimeout(() => protect(false), 650)
+    const delay = window.setTimeout(() => allow(decision.decision_id), 650)
     if (
       heading.current?.offsetParent &&
       (!panel || (panel === 'cart' && heading.current.closest('dialog')))
@@ -64,24 +80,19 @@ export function Bag() {
     return () => {
       clearInterval(timer)
       clearTimeout(delay)
-      protect(true)
+      allow(undefined)
     }
   }, [decision?.decision_id])
   function approve() {
-    if (!review || locked || pending || expired || old) return
+    if (!review || locked || unsent || pending || blocked || !activeDecision(cart)) return
     void send('Yes', 'approve')
   }
   function decline() {
     if (review) void send('No', 'decline')
   }
   const preview = () => mutate({ tool: 'preview_order', expected_revision: cart.revision })
-  const rows = Object.entries(cart.constraints).filter(([k, v]) => {
-    if (v == null || k === 'inclusive' || k === 'profile_diet') return false
-    if (k === 'max_total' && v === profile?.budget && cart.constraints.inclusive !== false)
-      return false
-    if (Array.isArray(v)) return v.some((a) => !profile?.allergens.includes(a))
-    return true
-  })
+  const remove = (id: string) => mutate({ operation: 'remove', dish_id: id })
+  const startOver = profile && (cart.lines.length > 0 || temporary || !!summary || !!cart.proposal)
   return (
     <BentoGridItem className="bag">
       <div className="row">
@@ -100,20 +111,44 @@ export function Bag() {
           </Button>
         )}
       </div>
-      {profile && (
-        <small>Usual budget · {profile.budget != null ? money(profile.budget) : 'No limit'}</small>
+      {profile && summary && (
+        <section
+          className="meal-limits"
+          aria-label="Meal limits"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <div>
+            <strong>
+              <SlidersHorizontal aria-hidden="true" />
+              Meal limits
+            </strong>
+            {cap && <strong>{cap}</strong>}
+          </div>
+          {labels.length > 0 && <small>{labels.join(' · ')}</small>}
+          {exclusions && <small>{exclusions}</small>}
+          {unverified && <small>Unverified exclusion</small>}
+        </section>
       )}
-      {!!rows.length && (
-        <details>
-          <summary>Meal limits{cart.budget != null ? ' · ' + money(cart.budget) : ''}</summary>
-          {rows.map(([k, v]) => (
-            <small key={k}>
-              {k === 'max_total'
-                ? (cart.constraints.inclusive ? 'Up to ' : 'Under ') + money(Number(v))
-                : status(k) + ' · ' + String(v)}
+      {blocked && (
+        <div className="problem cart-warning" role="alert">
+          <strong>
+            <TriangleAlert aria-hidden="true" />
+            Checkout paused
+          </strong>
+          {unverified ? (
+            <small>
+              We can’t verify a requested exclusion. Check the ingredients with the restaurant before
+              ordering. Start a new order to clear this meal’s limits.
             </small>
-          ))}
-        </details>
+          ) : (
+            <>
+              {cart.warnings.map((w) => (
+                <small key={w}>{w}</small>
+              ))}
+            </>
+          )}
+        </div>
       )}
       {old && (
         <div className="problem" role="alert">
@@ -122,7 +157,7 @@ export function Bag() {
           <small>Current · {recap(cart)}</small>
         </div>
       )}
-      {!cart.lines.length && (
+      {!cart.lines.length && !mealBlocked(cart) && (
         <div className="empty">
           <ShoppingBag />
           <h3>Your bag is empty</h3>
@@ -139,52 +174,75 @@ export function Bag() {
         </div>
       )}
       {cart.lines.length > 0 && <h3>{cart.lines[0].restaurant_name}</h3>}
-      {cart.lines.map((l) => (
-        <div className="line" key={l.dish_id}>
-          <img alt="" src={pic(l.name)} />
-          <div>
-            <strong>{l.name}</strong>
-            <small>
-              {l.dish_id} · {money(l.price)} each · Spice {l.spice_level}/5
-            </small>
-            <small>
-              {l.allergens?.length ? 'Contains ' + l.allergens.join(', ') : 'No allergens listed'}
-            </small>
-            <div className="row">
-              <div className="stepper">
-                <Button
-                  aria-label={'Reduce ' + l.dish_id}
-                  disabled={pending}
-                  onClick={() =>
-                    mutate({
-                      operation: l.quantity === 1 ? 'remove' : 'set',
-                      dish_id: l.dish_id,
-                      ...(l.quantity > 1 ? { quantity: l.quantity - 1 } : {}),
-                    })
-                  }
-                >
-                  {l.quantity > 1 ? <Minus /> : <Trash2 />}
-                </Button>
-                {l.quantity}
-                <Button
-                  aria-label={'Increase ' + l.dish_id}
-                  disabled={pending || l.quantity >= 100}
-                  onClick={() =>
-                    mutate({ operation: 'set', dish_id: l.dish_id, quantity: l.quantity + 1 })
-                  }
-                >
-                  <Plus />
-                </Button>
+      {cart.lines.map((l) => {
+        const conflict = l.available === false || !!l.reason
+        const excluded = excludedIngredients(l, cart)
+        const removeOnly = conflict && l.reason !== 'BUDGET_EXCEEDED'
+        return (
+          <div className={'line' + (conflict ? ' conflict' : '')} key={l.dish_id}>
+            <img alt="" src={pic(l.name)} />
+            <div>
+              <strong>{l.name}</strong>
+              <small>
+                {l.dish_id} · {money(l.price)} each · Spice {l.spice_level}/5
+              </small>
+              <small>
+                {l.allergens?.length ? 'Contains ' + listNames(l.allergens) : 'No allergens listed'}
+              </small>
+              {conflict && (
+                <small className="line-warning">
+                  {excluded ? 'Excluded · ' + excluded : status(l.reason || 'Unavailable')}
+                </small>
+              )}
+              <div className="row">
+                {removeOnly ? (
+                  <Button
+                    className="outline danger remove-line"
+                    disabled={pending}
+                    aria-label={'Remove ' + l.name + ' ' + l.dish_id}
+                    onClick={() => remove(l.dish_id)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    Remove{l.quantity > 1 ? ' all × ' + l.quantity : ''}
+                  </Button>
+                ) : (
+                  <div className="stepper">
+                    <Button
+                      aria-label={
+                        (l.quantity === 1 ? 'Remove ' : 'Reduce ') + l.name + ' ' + l.dish_id
+                      }
+                      disabled={pending}
+                      onClick={() =>
+                        mutate({
+                          operation: l.quantity === 1 ? 'remove' : 'set',
+                          dish_id: l.dish_id,
+                          ...(l.quantity > 1 ? { quantity: l.quantity - 1 } : {}),
+                        })
+                      }
+                    >
+                      {l.quantity > 1 ? <Minus /> : <Trash2 />}
+                    </Button>
+                    {l.quantity}
+                    <Button
+                      aria-label={'Increase ' + l.dish_id}
+                      disabled={pending || blocked || l.quantity >= 100}
+                      onClick={() =>
+                        mutate({ operation: 'set', dish_id: l.dish_id, quantity: l.quantity + 1 })
+                      }
+                    >
+                      <Plus />
+                    </Button>
+                  </div>
+                )}
+                <strong>{money(l.subtotal)}</strong>
               </div>
-              <strong>{money(l.subtotal)}</strong>
             </div>
           </div>
-        </div>
-      ))}
-      {!!cart.warnings.length && <p className="problem">{cart.warnings.join(' · ')}</p>}
+        )
+      })}
       {profile && cart.lines.length > 0 && (
         <>
-          {!decision && (
+          {!decision && !blocked && (
             <Button
               className="outline block"
               disabled={pending || !!cart.warnings.length}
@@ -195,7 +253,7 @@ export function Bag() {
           )}
           <div className="compact">
             <MapPin />
-            {review?.address || profile.address || 'Select delivery point'}
+            {review?.address || cart.address || profile.address || 'Select delivery point'}
           </div>
           {cart.eta_minutes && (
             <div className="compact">
@@ -204,7 +262,7 @@ export function Bag() {
           )}
         </>
       )}
-      <div className="checkoutActions">
+      <div className={'checkoutActions' + (decision || blocked ? ' expanded-actions' : '')}>
         {cart.lines.length > 0 && (
           <div className="row bill">
             <strong>Total</strong>
@@ -212,6 +270,20 @@ export function Bag() {
           </div>
         )}
         <small>Simulated order · no payment</small>
+        {(proposal || review) && unsent && (
+          <div className="problem">
+            <small>Send or clear your draft before approving.</small>
+            <Button
+              className="link"
+              onClick={() => {
+                open('')
+                requestAnimationFrame(() => document.querySelector('textarea')?.focus())
+              }}
+            >
+              Return to message
+            </Button>
+          </div>
+        )}
         {proposal && !expired && (
           <div className="proposal">
             <h3 tabIndex={-1} ref={heading}>
@@ -225,7 +297,7 @@ export function Bag() {
                 </p>
                 <Button
                   className="primary block"
-                  disabled={pending || locked}
+                  disabled={pending || locked || !!old || unsent}
                   onClick={() =>
                     mutate({
                       operation: 'approve_budget',
@@ -261,7 +333,7 @@ export function Bag() {
                 </p>
                 <Button
                   className="primary block"
-                  disabled={pending || locked}
+                  disabled={pending || locked || !!old || unsent}
                   onClick={() =>
                     mutate({
                       operation: 'replace_restaurant',
@@ -276,6 +348,7 @@ export function Bag() {
             )}
             <Button
               className="link"
+              disabled={unsent || pending}
               onClick={() => {
                 open('')
                 type('Find a cheaper option')
@@ -286,7 +359,7 @@ export function Bag() {
             </Button>
           </div>
         )}
-        {review && !expired && !old ? (
+        {review && !expired ? (
           <div key={review.decision_id} className="decision">
             <h3 ref={heading} tabIndex={-1}>
               {second ? 'No order placed yet · final confirmation' : 'Review your order'}
@@ -298,7 +371,7 @@ export function Bag() {
             <Button
               className="primary block"
               status={busy ? 'loading' : 'idle'}
-              disabled={pending || locked}
+              disabled={pending || locked || !!old || unsent}
               onKeyDown={(e) => {
                 if (e.repeat) e.preventDefault()
               }}
@@ -313,7 +386,8 @@ export function Bag() {
             </Button>
           </div>
         ) : (
-          cart.lines.length > 0 && (
+          cart.lines.length > 0 &&
+          !blocked && (
             <>
               {expired && <p>This review expired. Request a fresh total.</p>}
               <Button
@@ -332,7 +406,7 @@ export function Bag() {
           )
         )}
       </div>
-      {profile && (cart.lines.length > 0 || !!rows.length || !!proposal) && (
+      {startOver && (
         <Button
           className="link"
           disabled={pending}
@@ -341,7 +415,7 @@ export function Bag() {
               confirm(
                 'Clear ' +
                   (cart.lines.length ? recap(cart) : 'this cart') +
-                  ' and all temporary limits? Your profile will stay.',
+                  ' and all temporary limits? This also clears exclusions added in chat. Your saved profile stays in place.',
               )
             )
               void mutate({ operation: 'start_new_order' })

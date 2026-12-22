@@ -15,7 +15,7 @@ import { StatefulButton as Button, Field, Input, HoverEffect, Tabs } from '../co
 import { BentoGrid, BentoGridItem, TextGenerateEffect } from '../components/ui/layout'
 
 export function Account() {
-  const { profile: p, account, cities, city, changeCity, panel, open, notify, busy } = useApp()
+  const { profile: p, account, cities, city, changeCity, panel, open, notify, busy, cart } = useApp()
   const [register, signup] = useState(false),
     [saving, wait] = useState(false),
     [error, fail] = useState('')
@@ -227,6 +227,12 @@ export function Account() {
                 </label>
               ))}
             </fieldset>
+            {p && (cart.lines.length > 0 || cart.preview || cart.proposal) && (
+              <small>
+                Changing preferences cancels pending approvals. We’ll recheck the items in your cart.
+                Exclusions added in chat stay active for this meal.
+              </small>
+            )}
           </>
         )}
         {error && (

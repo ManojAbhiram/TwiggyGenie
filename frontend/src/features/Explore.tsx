@@ -3,8 +3,10 @@ import { menuGroups, selectedOption } from '../lib/menu'
 import Feast from './Feast'
 import { ChatOrder, useVoice } from './Voice'
 import { draftLimit } from '../lib/voice'
+import { cartBlocked, excludedIngredients, listNames, mealBlocked, mealDetails } from '../lib/meal'
 import {
   ArrowUp,
+  TriangleAlert,
   ChevronDown,
   Clock,
   Flame,
@@ -118,12 +120,29 @@ export function Assistant() {
       {voice.controls}
     </>
   )
+  const { summary, unverified } = mealDetails(cart, profile)
+  const blocked = cartBlocked(cart)
+  const warning = profile && blocked && (
+    <Button className="resolve-cart" onClick={() => open('cart')}>
+      <TriangleAlert aria-hidden="true" />
+      <span>{unverified ? 'Can’t verify an exclusion' : 'Checkout paused'} · Review cart</span>
+      <ArrowUpRight aria-hidden="true" />
+    </Button>
+  )
   const meta = profile && (
     <div className="meta">
-      <span>
-        {dietNames[profile.diet]}
-        {profile.allergens.length ? ' · No ' + profile.allergens.join(', ') : ''}
-      </span>
+      {summary ? (
+        <Button
+          className="meal-summary"
+          title="Review meal limits in your cart"
+          onClick={() => open('cart')}
+        >
+          <span>{summary}</span>
+          <ChevronDown aria-hidden="true" />
+        </Button>
+      ) : (
+        <span>{dietNames[profile.diet]}</span>
+      )}
       <Button onClick={() => open('ai')}>
         {ai?.mode === 'personal' ? ai.provider : 'Included'} · {ai?.model || 'Genie'} <ChevronDown />
       </Button>
@@ -163,6 +182,7 @@ export function Assistant() {
           </div>
         </HeroHighlight>
         {meta}
+        {warning}
         <ChatOrder />
       </>
     )
@@ -204,12 +224,13 @@ export function Assistant() {
         </span>
       </div>
       <ChatOrder />
-      {cart.preview && (
+      {warning}
+      {!blocked && cart.preview && (
         <Button className="link" onClick={() => open('cart')}>
           Review {money(cart.total)} in your cart <ArrowUpRight />
         </Button>
       )}
-      {cart.proposal && (
+      {!blocked && cart.proposal && (
         <Button className="link" onClick={() => open('cart')}>
           Review your requested change <ArrowUpRight />
         </Button>
@@ -481,6 +502,8 @@ function DishRow({
   const d = selectedOption(options, chosen)
   if (!d?.name) return null
   const multiple = options.length > 1
+  const excluded = excludedIngredients(d, cart)
+  const restricted = !!(excluded || mealBlocked(cart) || d.available === false)
   return (
     <div className="dish" role="group" aria-label={d.name}>
       <img alt="" loading="lazy" src={pic(d.name)} />
@@ -524,18 +547,24 @@ function DishRow({
           </small>
         )}
         <small>
-          {d.allergens?.length ? 'Contains ' + d.allergens.join(', ') : 'No allergens listed'}
+          {d.allergens?.length ? 'Contains ' + listNames(d.allergens) : 'No allergens listed'}
         </small>
         {expanded && <small>{d.prep_minutes} min preparation</small>}
-        {d.available === false && (
-          <small>{d.reason?.replaceAll('_', ' ').toLowerCase() || 'Unavailable'}</small>
+        {restricted && (
+          <small className="line-warning">
+            {excluded
+              ? 'Excluded · ' + excluded
+              : cart.constraints.unverified_exclusion
+                ? 'Check the exclusion in your cart'
+                : d.reason?.replaceAll('_', ' ').toLowerCase() || 'Unavailable'}
+          </small>
         )}
       </div>
       <div className="actions">
         <Button
           className="outline"
           aria-description={d.name + ' · ' + d.id + ' · ' + money(d.price)}
-          disabled={busy || d.available === false}
+          disabled={busy || restricted}
           onClick={() => add(d)}
         >
           <Plus />
@@ -556,7 +585,7 @@ function DishRow({
                     quantity: l.quantity,
                   })
                 }
-                disabled={busy || d.available === false}
+                disabled={busy || restricted}
               >
                 Replace {l.dish_id}
               </Button>

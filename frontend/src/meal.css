@@ -1,0 +1,100 @@
+.meal-limits {
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--teal);
+  margin: 10px 0 16px;
+  padding: 11px 13px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.meal-limits > div,
+.meal-limits strong,
+.cart-warning strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.meal-limits > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.meal-limits svg,
+.cart-warning svg,
+.meta .meal-summary svg {
+  width: 16px;
+  height: 16px;
+}
+.meal-limits small {
+  color: var(--ink);
+  margin-top: 4px;
+}
+.meta .meal-summary {
+  flex: 1 1 48%;
+  justify-content: flex-start;
+  font-size: 13px;
+  text-align: start;
+  line-height: 1.4;
+  padding: 7px 5px;
+  margin-inline-start: -5px;
+  margin-inline-end: 10px;
+}
+.meta .meal-summary span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.resolve-cart {
+  display: flex;
+  color: var(--warnInk);
+  background: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warnInk) 16%, transparent);
+  font-size: 14px;
+  text-align: start;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.resolve-cart:hover {
+  background: var(--warn);
+  color: var(--warnInk);
+  border-color: currentColor;
+}
+.cart-warning.problem {
+  padding: 12px 13px;
+  margin-block: 10px;
+}
+.cart-warning small {
+  margin-top: 6px;
+}
+.line .line-warning,
+.dish .line-warning {
+  color: var(--red);
+  font-weight: 650;
+}
+.bag .line .row {
+  flex-wrap: wrap;
+}
+.bag .line .remove-line {
+  font-size: 13px;
+  padding-inline: 9px;
+  gap: 4px;
+}
+.modal .panel:has(.notice.inline) .bag > .row:first-child {
+  position: static;
+  justify-content: flex-end;
+}
+.bag .expanded-actions {
+  position: static;
+}
+@media (max-width: 560px) {
+  .meta .meal-summary {
+    flex-basis: 100%;
+    margin-inline-end: 0;
+  }
+  .meta .meal-summary svg {
+    margin-left: auto;
+  }
+  .resolve-cart {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

@@ -39,6 +39,7 @@ export type Place = {
 export type Results = { restaurants: Place[]; total: number; has_more: boolean }
 export type Line = Dish & { dish_id: string; quantity: number; subtotal: number }
 type Preview = {
+  revision: number
   confirmation_id: string
   decision_id: string
   action_id: string
@@ -62,8 +63,20 @@ export type Cart = {
   lines: Line[]
   preview?: Preview | null
   proposal?: Proposal | null
-  budget?: number
-  constraints: Record<string, unknown>
+  budget?: number | null
+  address?: string
+  constraints: {
+    profile_diet?: string
+    diet?: string
+    max_total?: number | null
+    inclusive?: boolean
+    min_spice?: number
+    max_spice?: number
+    max_eta?: number
+    exclude_allergens?: string[]
+    unverified_exclusion?: boolean
+    incompatible_diets?: string[]
+  }
   warnings: string[]
 }
 export type Order = {
@@ -102,6 +115,7 @@ export type AI = {
 }
 export type StreamEvent = {
   type: string
+  cart?: Cart
   text?: string
   name?: string
   code?: string

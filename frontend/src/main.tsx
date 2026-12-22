@@ -43,6 +43,7 @@ import { Bag, HistoryView, Receipt } from './features/Checkout'
 import { Account, Preferences, Tokens } from './features/Settings'
 import { Group } from './features/Group'
 import { Recommendations } from './features/Recommendations'
+import { activeDecision, approvalReply, matchingReview } from './lib/meal'
 
 const empty: Cart = {
   lines: [],
@@ -102,7 +103,7 @@ function App() {
   const [canInspect, offerInspection] = useState(false)
   const draftFor = useRef<string | undefined>(undefined)
   function type(value: string) {
-    if (!draft || !value) draftFor.current = cart.preview?.decision_id
+    if (!draft || !value) draftFor.current = activeDecision(cart)
     setDraft(value)
   }
   const city = profile?.city || guest
@@ -116,7 +117,7 @@ function App() {
     if (!to) after.current = ''
     setPanel(to)
   }
-  function account(p: Profile | null) {
+  function account(p: Profile | null, external = false) {
     const prev = current.current
     version.current++
     session(p)
@@ -128,6 +129,14 @@ function App() {
       setAI(undefined)
       receipt(undefined)
       hold('')
+    } else if (external && p && p.conversation_id === prev?.conversation_id) {
+      // Keep the external-change review gate until the user checks this cart.
+      return
+    } else if (p && prev && p !== prev) {
+      // A profile edit or a new conversation can invalidate the review even
+      // when item quantities and prices are unchanged.
+      setCart((c) => ({ ...c, preview: null, proposal: null }))
+      setOld(undefined)
     }
     if (!p) {
       setMessages([])
@@ -171,6 +180,16 @@ function App() {
       notify('Cart changed elsewhere. Review the updated items before approving.')
     }
     setCart(c)
+    if (external && cart.revision !== c.revision) {
+      // A second tab may have changed profile exclusions or delivery city.
+      const latest = await api<Profile>('/profile')
+      if (
+        id === version.current &&
+        !lock.current &&
+        JSON.stringify(latest) !== JSON.stringify(current.current)
+      )
+        account(latest, true)
+    }
   }
   const recoveryKey = (p: Profile) => 'twiggy-pending-' + p.id
   async function recover(key = interrupted) {
@@ -362,7 +381,7 @@ function App() {
     try {
       if (approval) {
         const fresh = await api<Cart>('/cart')
-        if (!fresh.preview || fresh.preview.decision_id !== cart.preview?.decision_id || old) {
+        if (!matchingReview(cart, fresh) || old) {
           setOld(cart)
           setCart(fresh)
           notify('Cart changed elsewhere. Review the updated cart.')
@@ -418,11 +437,12 @@ function App() {
               ...args,
               request_id: id,
             }
-      const r = await api<Order>(path, 'POST', payload)
-      if (r.order_id) {
+      const r = await api<Order | Cart>(path, 'POST', payload)
+      if (current.current !== profile) return
+      if ('order_id' in r) {
         receipt(r)
         open('orders')
-      }
+      } else if ('constraints' in r) setCart(r)
     }, args.tool === 'place_order')
   }
   async function send(text: string, action?: 'approve' | 'decline') {
@@ -433,15 +453,19 @@ function App() {
       open('login')
       return
     }
-    const approving =
-      action === 'approve' || /^(yes|confirm(?:ed)?|ok|approve|place|go ahead|haan)\b/i.test(text)
-    if (approving && (old || (!action && draftFor.current !== cart.preview?.decision_id))) {
+    if (action === 'approve' && draft.trim()) return
+    const approving = action === 'approve' || approvalReply(text)
+    const decision = activeDecision(cart)
+    const bound = !!action || draftFor.current === decision
+    if (approving && (old || !bound || (!!cart.preview && !decision))) {
       type('')
       open('cart')
       notify('Review the current cart before approving. No order was placed.')
       return
     }
-    const decision_id = old ? undefined : cart.proposal?.decision_id || cart.preview?.decision_id
+    // Do not send an approval token on a stale draft, even for consent
+    // phrasing the server understands but the UI has never seen.
+    const decision_id = old || !bound ? undefined : decision
     const approval = !!cart.preview && approving
     const from = messages.concat({ role: 'user', content: text })
     await transact(
@@ -449,7 +473,7 @@ function App() {
         turnEpoch.current++
         stream(true)
         setProgress('')
-        type('')
+        if (action !== 'decline') type('')
         setMessages(from)
         let reply: Message = { role: 'assistant', content: '' }
         let done = false
@@ -496,6 +520,14 @@ function App() {
                 content:
                   e.message || 'Assistant unavailable. Use the menu and cart controls to continue.',
               }
+            }
+            if (e.type === 'CartUpdated' && e.cart) {
+              setCart(e.cart)
+              if (
+                e.cart.revision !== cart.revision ||
+                e.cart.preview?.decision_id !== cart.preview?.decision_id
+              )
+                setOld(undefined)
             }
             if (e.type === 'OrderUpdated' && e.order) {
               receipt(e.order)
