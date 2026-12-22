@@ -1,0 +1,140 @@
+.account-access {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 22px;
+  background: var(--subtle);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.account-identity,
+.access-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-identity > div,
+.access-option > :first-child {
+  min-width: 0;
+}
+.account-identity strong,
+.access-option strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.account-identity strong {
+  font-size: 15px;
+}
+.account-identity small,
+.access-feedback {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.account-identity small svg {
+  width: 15px;
+  height: 15px;
+}
+.account-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: var(--soft);
+  color: var(--teal);
+  border-radius: 50%;
+}
+.account-mark svg {
+  width: 21px;
+  height: 21px;
+}
+.account-access .verified,
+.access-feedback {
+  color: var(--teal);
+  font-weight: 620;
+}
+.access-option {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  justify-content: space-between;
+}
+label.access-option:has(input:enabled) {
+  cursor: pointer;
+}
+.access-option input[type='checkbox'] {
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+.access-option .outline {
+  flex: none;
+  gap: 5px;
+  padding-inline: 12px;
+}
+.access-option .outline svg {
+  width: 16px;
+  height: 16px;
+}
+.account-access .problem,
+.access-page .form > p {
+  margin: 0;
+}
+.preferences-heading {
+  margin: 0 0 14px;
+}
+.access-page > small {
+  margin-top: 12px;
+}
+.access-page .account-mark + h3 {
+  margin-top: 14px;
+}
+.access-page .center {
+  margin: 8px auto 0;
+}
+.access-page .back-to-login {
+  margin: 8px 0 0 -8px;
+  padding-inline: 8px;
+}
+.login-divider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin-block: 16px;
+}
+.login-divider::before,
+.login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.form .forgot-password {
+  margin: -8px -8px -16px 0;
+  justify-self: end;
+  padding-inline: 8px;
+}
+.login-hint {
+  text-align: center;
+  margin-top: 14px;
+}
+.accountLinks {
+  justify-content: space-between;
+}
+.accountLinks .danger:last-child {
+  margin-left: auto;
+}
+@media (max-width: 460px) {
+  .access-option:has(button) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .account-access {
+    padding: 14px;
+  }
+}

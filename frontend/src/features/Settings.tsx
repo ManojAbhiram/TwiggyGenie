@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  ArrowUpRight,
   Check,
   KeyRound,
   Link2,
@@ -13,8 +14,9 @@ import { api, errorText, when, dietNames, type AI, type Profile, type Params } f
 import { useApp } from '../lib/context'
 import { StatefulButton as Button, Field, Input, HoverEffect, Tabs } from '../components/ui/controls'
 import { BentoGrid, BentoGridItem, TextGenerateEffect } from '../components/ui/layout'
+import { AccountAccess, ForgotPassword, startGoogle, type AccountProps } from './AccountAccess'
 
-export function Account() {
+export function Account({ options, onOrderEmailsChange }: AccountProps) {
   const { profile: p, account, cities, city, changeCity, panel, open, notify, busy, cart } = useApp()
   const [register, signup] = useState(false),
     [saving, wait] = useState(false),
@@ -23,9 +25,47 @@ export function Account() {
     [lat, y] = useState(String(p?.lat ?? '')),
     [lng, x] = useState(String(p?.lng ?? ''))
   const [address, edit] = useState(p?.address || '')
+  const [email, changeEmail] = useState('')
+  const [forgot, recover] = useState(false)
+  const [dirty, markDirty] = useState(false)
+  const [accessBusy, onWorking] = useState(false)
+  const [redirecting, redirect] = useState(false)
+  const locked = saving || busy || accessBusy || redirecting
   const guestCity = panel === 'location' && !p
+  const signIn = !p && !guestCity && !register
   const full = !!p || register
   const target = cities.find((c) => c.city === where)
+  async function google() {
+    if (locked) return
+    fail('')
+    redirect(true)
+    try {
+      await startGoogle(false, where)
+    } catch (e) {
+      fail(errorText(e))
+      redirect(false)
+    }
+  }
+  async function logout(all: boolean) {
+    if (locked) return
+    if (
+      all &&
+      !window.confirm(
+        'Sign out on all devices? This will also revoke linked assistants and group invites.',
+      )
+    )
+      return
+    fail('')
+    onWorking(true)
+    try {
+      await api(all ? '/auth/logout-all' : '/auth/logout', 'POST', {})
+      account(null)
+    } catch (e) {
+      fail(errorText(e))
+    } finally {
+      onWorking(false)
+    }
+  }
   function location() {
     if (!navigator.geolocation) return fail('Choose the delivery point manually.')
     navigator.geolocation.getCurrentPosition(
@@ -38,6 +78,7 @@ export function Account() {
           fail('Outside this delivery city. Select a supported city and set a point manually.')
           return
         }
+        markDirty(true)
         y(pos.coords.latitude.toFixed(6))
         x(pos.coords.longitude.toFixed(6))
         fail('')
@@ -51,7 +92,7 @@ export function Account() {
       open('')
       return
     }
-    if (saving) return
+    if (locked) return
     fail('')
     wait(true)
     const f = new FormData(form)
@@ -76,13 +117,25 @@ export function Account() {
       notify(
         p
           ? 'Preferences saved. Review your cart again.'
-          : 'Signed in. You can now chat and add dishes.',
+          : register && options?.mail
+            ? 'Signed in. Check your inbox to verify your email.'
+            : 'Signed in. You can now chat and add dishes.',
       )
     } catch (e) {
       fail(errorText(e))
     } finally {
       wait(false)
     }
+  }
+  if (signIn && forgot) {
+    return (
+      <ForgotPassword
+        email={email}
+        change={changeEmail}
+        back={() => recover(false)}
+        google={!!options?.google}
+      />
+    )
   }
   return (
     <>
@@ -91,15 +144,47 @@ export function Account() {
           values={['Sign in', 'Create account']}
           current={register ? 'Create account' : 'Sign in'}
           choose={(s) => {
+            if (locked) return
             signup(s !== 'Sign in')
             fail('')
           }}
           label="Account access"
         />
       )}
-      {p && <p>{p.email}</p>}
+      {signIn && options?.google && (
+        <>
+          <Button
+            className="outline block"
+            disabled={locked}
+            status={redirecting ? 'loading' : 'idle'}
+            onClick={google}
+          >
+            Continue with Google <ArrowUpRight aria-hidden="true" />
+          </Button>
+          <div className="login-divider">or use email</div>
+        </>
+      )}
+      {p &&
+        (panel === 'account' ? (
+          <>
+            <AccountAccess
+              profile={p}
+              dirty={dirty}
+              options={options}
+              disabled={locked}
+              onWorking={onWorking}
+              onOrderEmailsChange={onOrderEmailsChange}
+            />
+            <h3 className="preferences-heading">Delivery &amp; preferences</h3>
+          </>
+        ) : (
+          <p>{p.email}</p>
+        ))}
       <form
         className="form"
+        onChangeCapture={() => {
+          if (p) markDirty(true)
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           void save(e.currentTarget)
@@ -107,8 +192,18 @@ export function Account() {
       >
         {!p && !guestCity && (
           <>
-            <Input label="Email address" type="email" name="email" autoComplete="email" required />
             <Input
+              label="Email address"
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => changeEmail(e.target.value)}
+              maxLength={254}
+            />
+            <Input
+              key={register ? 'new' : 'existing'}
               label="Password"
               type="password"
               name="password"
@@ -117,6 +212,21 @@ export function Account() {
               minLength={register ? 8 : 1}
               placeholder={register ? 'At least 8 characters' : ''}
             />
+            {signIn && options?.mail && (
+              <Button
+                className="link forgot-password"
+                disabled={locked}
+                onClick={() => {
+                  fail('')
+                  recover(true)
+                }}
+              >
+                Forgot password?
+              </Button>
+            )}
+            {register && options?.mail && (
+              <small>We’ll send you a verification link for order emails.</small>
+            )}
           </>
         )}
         {(full || guestCity) && (
@@ -185,6 +295,7 @@ export function Account() {
               <Button
                 className="link"
                 onClick={() => {
+                  markDirty(true)
                   y('')
                   x('')
                   fail('')
@@ -243,7 +354,7 @@ export function Account() {
         <Button
           className="primary block"
           type="submit"
-          disabled={busy}
+          disabled={locked}
           status={saving ? 'loading' : 'idle'}
         >
           {guestCity
@@ -255,27 +366,27 @@ export function Account() {
                 : 'Sign in'}
         </Button>
       </form>
+      {signIn && options && !options.mail && (
+        <small className="login-hint">
+          Password recovery by email is unavailable on this server.
+        </small>
+      )}
       {p && (
         <div className="accountLinks">
-          <Button className="link" onClick={() => open('tokens')}>
+          <Button className="link" disabled={locked} onClick={() => open('tokens')}>
             <Link2 />
             Connected assistants
           </Button>
-          <Button className="link" onClick={() => open('ai')}>
+          <Button className="link" disabled={locked} onClick={() => open('ai')}>
             <Sparkles />
             AI settings
           </Button>
-          <Button
-            className="link danger"
-            disabled={busy}
-            onClick={() =>
-              api('/auth/logout', 'POST', {})
-                .then(() => account(null))
-                .catch((e) => fail(errorText(e)))
-            }
-          >
+          <Button className="link danger" disabled={locked} onClick={() => void logout(false)}>
             <LogOut />
             Sign out
+          </Button>
+          <Button className="link danger" disabled={locked} onClick={() => void logout(true)}>
+            Sign out all devices
           </Button>
         </div>
       )}

@@ -45,6 +45,7 @@ import { Group } from './features/Group'
 import { Recommendations } from './features/Recommendations'
 import { activeDecision, approvalReply, matchingReview } from './lib/meal'
 import { SessionGuard, endSession } from './features/SessionGuard'
+import { AccountCallback, type AccountLink, type AuthOptions } from './features/AccountAccess'
 
 const empty: Cart = {
   lines: [],
@@ -76,7 +77,23 @@ const captions: Record<Panel, string> = {
   filter: 'Filters',
   group: 'Group order',
 }
+function readAccountLink(): AccountLink | null {
+  const params = new URLSearchParams(location.hash.slice(1))
+  for (const kind of ['reset', 'verify', 'google'] as const) {
+    if (params.has(kind)) {
+      history.replaceState(null, '', location.pathname + location.search)
+      return { kind, value: params.get(kind)!.slice(0, 256) }
+    }
+  }
+  return null
+}
 function App() {
+  const [link, setLink] = useState(readAccountLink)
+  const [authOptions, setAuthOptions] = useState<AuthOptions>({
+    google: false,
+    mail: false,
+    idle_seconds: 600,
+  })
   const [invite, setInvite] = useState('')
   const [progress, setProgress] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null),
@@ -263,6 +280,12 @@ function App() {
       notify('Session expired. Please sign in again.')
     }
     const joinGroup = () => {
+      const incoming = readAccountLink()
+      if (incoming) {
+        open('')
+        setLink(incoming)
+        return true
+      }
       if (!window.location.hash.startsWith('#group=')) return false
       const value = window.location.hash.slice(7)
       history.replaceState(null, '', '/')
@@ -275,6 +298,9 @@ function App() {
       return true
     }
     window.addEventListener('expired', expire)
+    api<AuthOptions>('/auth/options')
+      .then(setAuthOptions)
+      .catch(() => notify('Could not load all sign-in options. Refresh to try again.'))
     api<{ cities: Point[] }>('/cities')
       .then((r) => setCities(r.cities))
       .catch(() => notify('Unable to load delivery cities. Refresh the page.'))
@@ -286,7 +312,7 @@ function App() {
       .finally(() => {
         init(true)
         window.addEventListener('hashchange', joinGroup)
-        if (joinGroup()) return
+        if (joinGroup() || link) return
         const path = window.location.pathname
         if (route[path] || path.startsWith('/orders/')) open(route[path] || 'orders')
         if (path !== '/') history.replaceState(null, '', '/')
@@ -659,9 +685,18 @@ function App() {
           ) : ['menu', 'dish'].includes(panel) ? (
             <SelectionView />
           ) : (
-            <Account />
+            <Account
+              options={authOptions}
+              onOrderEmailsChange={(enabled) => {
+                const p = current.current
+                if (p) account({ ...p, order_emails: enabled }, true)
+              }}
+            />
           )}
         </AnimatedModal>
+      )}
+      {ready && link && (
+        <AccountCallback key={link.kind + link.value} link={link} onClose={() => setLink(null)} />
       )}
       {notice && !panel && (
         <div className="notice toast" role="status">

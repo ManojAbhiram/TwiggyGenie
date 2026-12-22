@@ -2,6 +2,10 @@ export type Point = { city: string; lat: number; lng: number }
 export type Session = { id: string; remaining_ms: number }
 export type Profile = Point & {
   session: Session
+  email_verified: boolean
+  google_linked: boolean
+  has_password: boolean
+  order_emails: boolean
   email: string
   id: string
   address: string
