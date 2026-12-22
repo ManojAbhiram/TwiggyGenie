@@ -6,6 +6,16 @@ Twiggy Genie is a simulated food-ordering service for six Indian cities. Custome
 
 [Quick start](#try-it-on-windows) · [Test login](#test-login) · [MCP guide](docs/MCP.md) · [Architecture](ARCHITECTURE.md) · [Verification](docs/VERIFICATION.md) · [Operations](docs/OPERATIONS.md) · [AI usage](docs/AI_USAGE.md)
 
+## Try the live service
+
+| Entry point | How to try it |
+| --- | --- |
+| [Hosted storefront](https://twiggygenie-abhiram.run.place/) | Browse as a guest. For chat and checkout, choose **Sign in → Create account** with an email you control. A new account gets its own cart. The hosted app has no shared password. |
+| [Public MCP endpoint](https://twiggygenie-abhiram.run.place/mcp) | Connect with a Streamable HTTP client. Send a JSON POST to [the token endpoint](https://twiggygenie-abhiram.run.place/api/eval/token) with `{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}`. Pass the returned token in the `Authorization: Bearer <token>` header. This creates an isolated evaluation profile. |
+| [Local reviewer login](#test-login) | Generate disposable credentials locally to test without an email account. They work only on the temporary local server. |
+
+For a quick check, ask **Order D0001** in Bengaluru, then **make it two**. With no profile budget, the review changes from ₹343 to ₹686. Inspect **Tool activity** before approving a simulated order. See the [reviewer walkthrough](docs/SUBMISSION.md) for more examples.
+
 ![Explore restaurants and ask Genie for a meal in Bengaluru](docs/screenshots/explore.png)
 
 ## Feature status
@@ -18,14 +28,12 @@ Twiggy Genie is a simulated food-ordering service for six Indian cities. Custome
 | MCP integration | Eight tools through authenticated Streamable HTTP, linked and isolated accounts | [First call](docs/MCP.md#first-call) |
 | M4 · Conversational ordering | Multi-item requests, follow-up edits, one clarification at a time, visible tool calls, shared cart | [Conversation tests](backend/tests/test_agent.py) |
 | M5 · Order safeguards | Diet, allergen and budget checks, review invalidation, second approval above ₹2,000, untrusted menu handling | [Acceptance checks](docs/VERIFICATION.md) |
-| Evaluation | Genie Local and cheapest eligible baseline on 40 supplied rows each | [Results](reports/local.md) · [Traces](reports/local.json) |
+| Evaluation | Genie Local and cheapest eligible baseline on 40 supplied rows and four separately scored scenarios each | [Results](reports/local.md) · [Traces](reports/local.json) |
 | Additional features | Voice drafts, speech playback, repeat meals, group invites and contextual suggestions | [Walkthrough](docs/SUBMISSION.md) |
 
 The built-in assistant works without a model key. Six optional adapters have simulated integration coverage. Live provider validation requires authorized credentials.
 
-[Open the live demo](https://twiggygenie-abhiram.run.place/) · [Oracle Cloud deployment and recovery](docs/ORACLE_CLOUD.md)
-
-One Hyderabad Micro VM runs the application and PostgreSQL behind Nginx with automatic HTTPS certificate renewal.
+One [Hyderabad Micro VM](docs/ORACLE_CLOUD.md) runs the application and PostgreSQL behind Nginx with automatic HTTPS certificate renewal.
 
 ## Try it on Windows
 
@@ -61,7 +69,7 @@ Password login works without additional services. Configure the optional integra
 | Integration | Configuration and behavior |
 | --- | --- |
 | Google sign-in | Supply `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register `http://127.0.0.1:8077/api/auth/google/callback` for the default local origin. Existing password users choose **Connect Google** in their profile. |
-| SMTP | Set `SMTP_HOST`, `SMTP_FROM`, `SMTP_SECURITY` and `SMTP_PORT`, plus credentials when needed. Enables verification, **Forgot password?** and password change notices. Verified users can turn order confirmations, cancellation and delivery emails on or off in their profile. |
+| SMTP | Set `SMTP_HOST`, `SMTP_SECURITY`, `SMTP_PORT` and any required credentials. Use a single bare email address for `SMTP_FROM`, without a display name. This enables verification, **Forgot password?** and password change notices. Verified users can control order, cancellation and delivery notifications in their profile. |
 
 Set `PUBLIC_URL` to the exact browser origin when it differs from the local default. The automated checks use a loopback inbox and simulated Google responses. Check live services separately with authorized accounts.
 
@@ -122,9 +130,10 @@ External recommendations send the current redacted request and a short list of m
 
 ## API and MCP
 
-The running app exposes [OpenAPI](http://127.0.0.1:8077/docs), [tool schemas](http://127.0.0.1:8077/api/mcp/tools) and the authenticated Streamable HTTP endpoint `/mcp`. This real client creates an isolated evaluation identity, checks all eight tools, reads R001 and previews D0001. Run from the project root in the Python environment with the app running.
+The local app exposes [OpenAPI](http://127.0.0.1:8077/docs), [tool schemas](http://127.0.0.1:8077/api/mcp/tools) and the authenticated Streamable HTTP endpoint `/mcp`. The SDK client creates an isolated evaluation identity, discovers all eight tools, reads R001 and previews D0001. Run either example from the project root with the Python environment active.
 
 ```sh
+python examples/first_order.py --base-url https://twiggygenie-abhiram.run.place --preview
 python examples/first_order.py --base-url http://127.0.0.1:8077 --preview
 ```
 
@@ -144,12 +153,14 @@ On Windows the corresponding launchers are `.\scripts\verify.ps1` and `.\scripts
 
 ### Evaluation
 
-| Route | Passed / attempted | Failed | Unexercised | Recorded violations | Mean tools per case |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Genie Local | 36 / 40 | 0 | 4 | 0 | 5.83 |
-| Cheapest eligible baseline | 36 / 40 | 0 | 4 | 0 | 3.55 |
+| Route | Passed | Failed | Unexercised | Violations | Mean tools | Mean latency | p95 latency | Model cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Genie Local | 36 / 40 | 0 | 4 | 0 | 5.83 | 361.7 ms | 843.9 ms | $0 |
+| Cheapest eligible baseline | 36 / 40 | 0 | 4 | 0 | 3.55 | 199.0 ms | 383.3 ms | $0 |
 
-Both routes scored 90% on the supplied rows, which contain 13 distinct prompt texts. Four cases lack the requested dish or restaurant in the specified city. The agent used more tools for the same pass count. The [measured report](reports/local.md) includes latency, preview turns, decisions and limitations. The [JSON traces](reports/local.json) include the application and dataset fingerprints. This evaluation used no live model calls.
+Both routes passed 90% of the supplied rows, which contain 13 distinct requests across different profiles. Four rows could not exercise the intended scenario under the supplied budget or catalogue. They remain in the denominator. Each route also **passed 4/4 supplemental cases** covering two-stage approval, an injected restaurant description and two-portion orders in two cities.
+
+Genie Local used more tools for the same pass count. Latency includes scripted replies and tracking on the local test server. Model cost was zero because no route used a hosted model. See the [measured report](reports/local.md), [individual traces](reports/local.json) and [reproduction notes](docs/VERIFICATION.md#interpret-the-evaluation).
 
 ## Project layout
 

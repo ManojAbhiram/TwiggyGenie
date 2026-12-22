@@ -35,4 +35,4 @@ npm.cmd test
 
 The build type-checks the source and writes [agent-settings.html](../agent-settings.html). The [tests](preview.test.cjs) run the generated page in jsdom. They exercise all six sample providers, model selection, error recovery, disconnect, reset during a test, reply choices, themes and reduced motion. They also check that no requests or stored settings are created. For a visual check, open the file in a browser, navigate by keyboard and verify both layouts and themes.
 
-The [implementation guide](../../TWIGGY_GENIE_IMPLEMENTATION.md#aceternity-ui-by-screen) covers the remaining screens and the Vite build served by FastAPI. Only the settings preview is implemented here.
+This directory contains the offline settings preview. The [web client guide](../../frontend/README.md#source-map) maps the production screens and [UI components](../../frontend/README.md#ui-sources) to their React sources. For the Vite build served by FastAPI, follow the [application setup](../../README.md#installation-from-source).

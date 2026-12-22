@@ -1,13 +1,20 @@
 # Order through MCP
 
-Use the same origin as the app. Select **Streamable HTTP**, enter `http://127.0.0.1:8077/mcp` locally or the HTTPS deployment URL ending in `/mcp`, and supply a bearer header. The server uses stateless HTTP with JSON responses. Keep credentials in the client's secret store. Never put them in the endpoint URL, logs, screenshots or source control.
+Choose **Streamable HTTP** and send `Authorization: Bearer <token>`. The server uses stateless HTTP with JSON responses.
+
+| Environment | Request an isolated identity with POST | MCP endpoint |
+| --- | --- | --- |
+| [Live app](https://twiggygenie-abhiram.run.place/) | `https://twiggygenie-abhiram.run.place/api/eval/token` | `https://twiggygenie-abhiram.run.place/mcp` |
+| Local installation | `http://127.0.0.1:8077/api/eval/token` | `http://127.0.0.1:8077/mcp` |
+
+Issue and use the token on the same origin. The [temporary reviewer app](../README.md#test-login) prints its own port. Keep credentials in the client's secret store. Never put them in the endpoint URL, logs, screenshots or source control.
 
 ## Choose the account
 
 - **Isolated test.** POST a profile to `/api/eval/token`. The response contains only a `token` field. Each call starts a fresh identity and empty cart. The token lasts 24 hours. Test accounts expire after seven days.
 - **Same bag as the browser.** Sign in, open your profile and choose **Connected assistants**. Create a token and copy it at issuance. This is a one-hour credential for commerce operations, including simulated checkout. View or revoke active links there. Do not grant access to an untrusted client.
 
-Run this from a PowerShell session. The example keeps the bearer value in memory.
+For a local test, run the following in PowerShell. To use the hosted app, set `$origin` to `'https://twiggygenie-abhiram.run.place'` before requesting the token. The example keeps the bearer value in memory.
 
 ```powershell
 $origin = 'http://127.0.0.1:8077'
@@ -20,10 +27,16 @@ Profile fields include `city`, `diet` (`veg`, `jain`, `eggetarian` or `nonveg`),
 
 ## First call
 
-The [Python example](../examples/first_order.py) uses the official MCP SDK. From the root, activate Python 3.13 and run these commands with a running server.
+The [Python example](../examples/first_order.py) uses the official MCP SDK. Activate a Python 3.13 environment and run the following commands from the repository root. The hosted example stops at the review. Pass the origin alone to `--base-url`. The client appends both API paths.
 
 ```sh
 python -m pip install -r examples/requirements.txt
+python examples/first_order.py --base-url https://twiggygenie-abhiram.run.place --preview
+```
+
+For a running local installation, choose the command for discovery, review or interactive checkout.
+
+```sh
 python examples/first_order.py --base-url http://127.0.0.1:8077
 python examples/first_order.py --base-url http://127.0.0.1:8077 --preview
 python examples/first_order.py --base-url http://127.0.0.1:8077 --preview --confirm
@@ -78,8 +91,8 @@ The script issues a fresh test token, keeps it in a temporary configuration and 
 | `swap` | `previous_dish_id`, `dish_id`, optional `quantity` and `constraints`. |
 | `set_constraints` | `constraints`. Refine the meal's limits. |
 | `restrict` | `constraints`. Tighten the active meal and retire checkout even when the current bag conflicts. Inspect `warnings` before offering a review. |
-| `approve_budget` | Send the proposed `amount` and `decision_id` only after approval. Review the bag and request the edit again. |
-| `replace_restaurant` | After permission, send the proposal's `lines` and `decision_id`. Each line specifies `dish_id` and `quantity`. |
+| `approve_budget` | After permission, send the exact proposed `amount` and required `decision_id`. Check the bag before retrying the original edit. |
+| `replace_restaurant` | After permission, send the required `decision_id` and the proposal's exact `lines` in order. Each line specifies `dish_id` and `quantity`. |
 | `start_new_order` | Explicitly clear the bag and meal limits. Confirm with the user first. |
 
 ## Add several dishes and update a restriction
@@ -111,11 +124,44 @@ If the user then says “my budget is ₹500”, submit another `add_to_cart` ca
 
 The ₹629 bag remains visible and checkout pauses. Offer to remove a line. Do not infer consent to increase the budget. For an unsupported personal exclusion, send `{"unverified_exclusion":true}` in `constraints`. Explain that the menu cannot verify it. Removing all dishes leaves meal restrictions in force. Only an explicit new order clears them. The saved profile still applies.
 
-A rejected batch adds no lines. A tighter safety limit, retired review or conflict proposal can still be saved. Fetch `view_cart` after a rejection and use its revision for any subsequent change.
+A rejected edit can still tighten a safety limit, retire an old review or create a proposal. Fetch `view_cart` after a rejection. Inspect the constraints, warnings and revision even when the lines have stayed the same.
+
+## Approve a cart change
+
+1. After `BUDGET_EXCEEDED` or `RESTAURANT_CONFLICT`, fetch `view_cart`. Check that `proposal` contains the change the customer requested.
+2. Show the proposed limit or the replacement dishes and quantities, including which existing items would be removed. Ask for explicit permission.
+3. Send `add_to_cart` with the proposal's `operation`, `decision_id`, `revision` as `expected_revision` and either its `amount` or its `lines`. Use a new request ID. If the proposal expired or changed, request a fresh proposal and ask again.
+4. Review the resulting cart before checkout. Permission to switch restaurants or raise a budget only applies to that cart change.
+
+For example, with D0001 already in the bag, adding D2114 from another venue can generate this replacement. Copy the current values from the proposal before using the example.
+
+```json
+{
+  "operation": "replace_restaurant",
+  "expected_revision": 1,
+  "decision_id": "<current proposal decision_id>",
+  "lines": [{"dish_id": "D2114", "quantity": 1}],
+  "request_id": "meal-1-switch"
+}
+```
+
+A proposal lasts five minutes. A missing decision ID, an expired proposal or a changed payload cannot authorize a replacement. Reusing a cart revision alone is insufficient.
+
+## Verify rejected edits
+
+Use a fresh Bengaluru vegetarian identity **without a saved budget or allergens** for each row. Use the latest revision for each edit. Stop at the indicated check. None of these tests requires placing an order.
+
+| Sequence | Expected result |
+| --- | --- |
+| Add D0003 with `{"min_spice":1}` in `constraints`. Use `set_constraints` with `{"max_spice":0,"exclude_allergens":["gluten"]}`. | The spice limits conflict. Gluten remains excluded. Adding more D0003 or previewing the existing dish is blocked. |
+| Add D0001. Request D0005 with `{"max_total":500}` in `constraints`. Retry without specifying a cap. | Both additions of D0005 fail. The ₹343 bag retains the ₹500 cap. A ₹629 total requires a separate budget decision. |
+| Add D0001. Request D2114. Attempt the replacement without a decision ID, then repeat with the original ID after expiry. | Neither request switches the restaurant. A fresh `view_cart` still shows D0001. |
 
 ## Confirmation and recovery
 
-A review lasts five minutes. Decline through `preview_order` with `action="decline"` and the `confirmation_id`. Editing, declining or superseding a review makes the old confirmation unusable. A total **above ₹2,000** yields `status="awaiting_second_approval"` on the first approval. No order exists yet. Present the amount again and await a separate answer. Only then call `place_order` with the same confirmation, the new `challenge_id` and a fresh request ID. If passing `decision_id`, use the new stage's value.
+A review lasts five minutes. Show the exact items, quantities, destination, total and ETA before asking for approval. To decline, call `preview_order` with `action="decline"` and the `confirmation_id`. Editing, declining or superseding a review makes the old confirmation unusable.
+
+After approval, call `place_order` with the current `confirmation_id`. A total **above ₹2,000** yields `status="awaiting_second_approval"` on the first approval. No order exists yet. Present the amount again and await a separate answer. Only then call `place_order` with the same confirmation, the new `challenge_id` and a fresh request ID. If passing `decision_id`, use the new stage's value.
 
 Give every distinct write a fresh `request_id`. A repeated identical request ID returns its saved result while retained. Reuse with a changed payload returns `REQUEST_CONFLICT`. If a response is lost, inspect `view_cart` or `track_order(action_id=...)` before deciding what to do. A missing receipt or pending action is never permission to place again. Check `order_id` for an actual receipt.
 
