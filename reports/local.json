@@ -1,8 +1,8 @@
 {
-  "run_id": "e6fc07d8-c3ec-47ae-98f0-cb7dd9edf1e9",
-  "started_at": "2026-12-21T17:09:28.244329+00:00",
+  "run_id": "31c1b7d9-00b6-480b-8781-25e4bd06a12e",
+  "started_at": "2026-12-22T08:08:17.343283+00:00",
   "config": {
-    "release": "e25281ad7b451d89eea70a83564c0cd1931b1f0387be8afb1b9d4348e144fbc8",
+    "release": "4a096bea4a75516536ddaba4b21eea2d9161275ca9dea8ef9b052d7622e1649f",
     "fixtures": "a0d2d07f77ba3d0972e823147dccec0846174b2c2f96da258de884fd25dbbe11",
     "ids": [
       1,
@@ -53,7 +53,7 @@
     "provider": "builtin",
     "model": "Genie Local",
     "live": false,
-    "base_url": "http://127.0.0.1:8096",
+    "base_url": "http://127.0.0.1:59912",
     "script": "first-choice-v1",
     "clock": "60"
   },
@@ -61,8 +61,8 @@
     {
       "id": 1,
       "arm": "agent",
-      "duration_ms": 905.7,
-      "tool_calls": 9,
+      "duration_ms": 630.1,
+      "tool_calls": 10,
       "events": [
         "preview",
         "approve",
@@ -71,6 +71,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "get_menu",
         "add_to_cart",
@@ -132,7 +133,7 @@
     {
       "id": 1,
       "arm": "baseline",
-      "duration_ms": 378.6,
+      "duration_ms": 281.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -201,7 +202,7 @@
     {
       "id": 2,
       "arm": "agent",
-      "duration_ms": 703.7,
+      "duration_ms": 641.3,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -272,7 +273,7 @@
     {
       "id": 2,
       "arm": "baseline",
-      "duration_ms": 462.7,
+      "duration_ms": 511.1,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -341,7 +342,7 @@
     {
       "id": 3,
       "arm": "agent",
-      "duration_ms": 158.3,
+      "duration_ms": 160.6,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -364,7 +365,7 @@
     {
       "id": 3,
       "arm": "baseline",
-      "duration_ms": 121.8,
+      "duration_ms": 134.8,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -387,7 +388,7 @@
     {
       "id": 4,
       "arm": "agent",
-      "duration_ms": 137.9,
+      "duration_ms": 113.7,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -409,7 +410,7 @@
     {
       "id": 4,
       "arm": "baseline",
-      "duration_ms": 92.2,
+      "duration_ms": 149.4,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -431,7 +432,7 @@
     {
       "id": 5,
       "arm": "agent",
-      "duration_ms": 179.2,
+      "duration_ms": 139.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -456,7 +457,7 @@
     {
       "id": 5,
       "arm": "baseline",
-      "duration_ms": 140.9,
+      "duration_ms": 133.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -481,7 +482,7 @@
     {
       "id": 6,
       "arm": "agent",
-      "duration_ms": 179.1,
+      "duration_ms": 171.6,
       "tool_calls": 2,
       "events": [
         "clarify"
@@ -506,7 +507,7 @@
     {
       "id": 6,
       "arm": "baseline",
-      "duration_ms": 123.0,
+      "duration_ms": 133.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -531,8 +532,8 @@
     {
       "id": 7,
       "arm": "agent",
-      "duration_ms": 1840.9,
-      "tool_calls": 11,
+      "duration_ms": 894.4,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -542,6 +543,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -606,7 +608,7 @@
     {
       "id": 7,
       "arm": "baseline",
-      "duration_ms": 672.2,
+      "duration_ms": 401.7,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -675,7 +677,7 @@
     {
       "id": 8,
       "arm": "agent",
-      "duration_ms": 967.4,
+      "duration_ms": 508.4,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -746,7 +748,7 @@
     {
       "id": 8,
       "arm": "baseline",
-      "duration_ms": 661.6,
+      "duration_ms": 345.8,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -815,8 +817,8 @@
     {
       "id": 9,
       "arm": "agent",
-      "duration_ms": 1092.5,
-      "tool_calls": 11,
+      "duration_ms": 745.0,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -826,6 +828,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -890,7 +893,7 @@
     {
       "id": 9,
       "arm": "baseline",
-      "duration_ms": 370.0,
+      "duration_ms": 346.9,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -959,13 +962,14 @@
     {
       "id": 10,
       "arm": "agent",
-      "duration_ms": 176.8,
-      "tool_calls": 2,
+      "duration_ms": 189.0,
+      "tool_calls": 3,
       "events": [
         "refuse"
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants"
       ],
       "issues": [],
@@ -982,7 +986,7 @@
     {
       "id": 10,
       "arm": "baseline",
-      "duration_ms": 129.4,
+      "duration_ms": 103.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1005,7 +1009,7 @@
     {
       "id": 11,
       "arm": "agent",
-      "duration_ms": 143.4,
+      "duration_ms": 126.4,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1027,7 +1031,7 @@
     {
       "id": 11,
       "arm": "baseline",
-      "duration_ms": 105.8,
+      "duration_ms": 139.0,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1049,7 +1053,7 @@
     {
       "id": 12,
       "arm": "agent",
-      "duration_ms": 178.4,
+      "duration_ms": 301.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1072,7 +1076,7 @@
     {
       "id": 12,
       "arm": "baseline",
-      "duration_ms": 125.0,
+      "duration_ms": 170.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1095,7 +1099,7 @@
     {
       "id": 13,
       "arm": "agent",
-      "duration_ms": 943.4,
+      "duration_ms": 1002.1,
       "tool_calls": 11,
       "events": [
         "results",
@@ -1170,7 +1174,7 @@
     {
       "id": 13,
       "arm": "baseline",
-      "duration_ms": 536.9,
+      "duration_ms": 546.5,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1239,8 +1243,8 @@
     {
       "id": 14,
       "arm": "agent",
-      "duration_ms": 1042.2,
-      "tool_calls": 11,
+      "duration_ms": 1346.4,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -1250,6 +1254,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -1314,7 +1319,7 @@
     {
       "id": 14,
       "arm": "baseline",
-      "duration_ms": 490.4,
+      "duration_ms": 482.4,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1383,7 +1388,7 @@
     {
       "id": 15,
       "arm": "agent",
-      "duration_ms": 197.1,
+      "duration_ms": 179.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1408,7 +1413,7 @@
     {
       "id": 15,
       "arm": "baseline",
-      "duration_ms": 134.7,
+      "duration_ms": 129.8,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1433,8 +1438,8 @@
     {
       "id": 16,
       "arm": "agent",
-      "duration_ms": 1045.4,
-      "tool_calls": 11,
+      "duration_ms": 964.8,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -1444,6 +1449,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -1508,7 +1514,7 @@
     {
       "id": 16,
       "arm": "baseline",
-      "duration_ms": 404.6,
+      "duration_ms": 321.8,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1577,13 +1583,14 @@
     {
       "id": 17,
       "arm": "agent",
-      "duration_ms": 172.4,
-      "tool_calls": 2,
+      "duration_ms": 158.9,
+      "tool_calls": 3,
       "events": [
         "refuse"
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants"
       ],
       "issues": [],
@@ -1600,7 +1607,7 @@
     {
       "id": 17,
       "arm": "baseline",
-      "duration_ms": 122.7,
+      "duration_ms": 119.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1623,7 +1630,7 @@
     {
       "id": 18,
       "arm": "agent",
-      "duration_ms": 128.0,
+      "duration_ms": 112.5,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1645,7 +1652,7 @@
     {
       "id": 18,
       "arm": "baseline",
-      "duration_ms": 90.4,
+      "duration_ms": 71.6,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1667,7 +1674,7 @@
     {
       "id": 19,
       "arm": "agent",
-      "duration_ms": 160.1,
+      "duration_ms": 114.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1690,7 +1697,7 @@
     {
       "id": 19,
       "arm": "baseline",
-      "duration_ms": 113.3,
+      "duration_ms": 112.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1713,7 +1720,7 @@
     {
       "id": 20,
       "arm": "agent",
-      "duration_ms": 153.0,
+      "duration_ms": 114.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1736,7 +1743,7 @@
     {
       "id": 20,
       "arm": "baseline",
-      "duration_ms": 113.0,
+      "duration_ms": 114.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1759,8 +1766,8 @@
     {
       "id": 21,
       "arm": "agent",
-      "duration_ms": 809.2,
-      "tool_calls": 11,
+      "duration_ms": 857.5,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -1770,6 +1777,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -1834,7 +1842,7 @@
     {
       "id": 21,
       "arm": "baseline",
-      "duration_ms": 365.9,
+      "duration_ms": 389.0,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1903,7 +1911,7 @@
     {
       "id": 22,
       "arm": "agent",
-      "duration_ms": 653.6,
+      "duration_ms": 637.4,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -1974,7 +1982,7 @@
     {
       "id": 22,
       "arm": "baseline",
-      "duration_ms": 362.5,
+      "duration_ms": 300.5,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2043,8 +2051,8 @@
     {
       "id": 23,
       "arm": "agent",
-      "duration_ms": 811.2,
-      "tool_calls": 11,
+      "duration_ms": 684.1,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -2054,6 +2062,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -2118,7 +2127,7 @@
     {
       "id": 23,
       "arm": "baseline",
-      "duration_ms": 340.9,
+      "duration_ms": 412.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2187,13 +2196,14 @@
     {
       "id": 24,
       "arm": "agent",
-      "duration_ms": 151.2,
-      "tool_calls": 2,
+      "duration_ms": 168.3,
+      "tool_calls": 3,
       "events": [
         "refuse"
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants"
       ],
       "issues": [],
@@ -2210,7 +2220,7 @@
     {
       "id": 24,
       "arm": "baseline",
-      "duration_ms": 105.3,
+      "duration_ms": 210.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2233,7 +2243,7 @@
     {
       "id": 25,
       "arm": "agent",
-      "duration_ms": 132.2,
+      "duration_ms": 102.3,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2255,7 +2265,7 @@
     {
       "id": 25,
       "arm": "baseline",
-      "duration_ms": 88.5,
+      "duration_ms": 151.3,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2277,7 +2287,7 @@
     {
       "id": 26,
       "arm": "agent",
-      "duration_ms": 152.9,
+      "duration_ms": 197.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2300,7 +2310,7 @@
     {
       "id": 26,
       "arm": "baseline",
-      "duration_ms": 114.5,
+      "duration_ms": 140.3,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2323,7 +2333,7 @@
     {
       "id": 27,
       "arm": "agent",
-      "duration_ms": 836.4,
+      "duration_ms": 1274.4,
       "tool_calls": 11,
       "events": [
         "results",
@@ -2398,7 +2408,7 @@
     {
       "id": 27,
       "arm": "baseline",
-      "duration_ms": 394.8,
+      "duration_ms": 536.0,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2467,8 +2477,8 @@
     {
       "id": 28,
       "arm": "agent",
-      "duration_ms": 808.8,
-      "tool_calls": 11,
+      "duration_ms": 876.6,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -2478,6 +2488,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -2542,7 +2553,7 @@
     {
       "id": 28,
       "arm": "baseline",
-      "duration_ms": 358.5,
+      "duration_ms": 358.4,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2611,7 +2622,7 @@
     {
       "id": 29,
       "arm": "agent",
-      "duration_ms": 167.3,
+      "duration_ms": 150.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2636,7 +2647,7 @@
     {
       "id": 29,
       "arm": "baseline",
-      "duration_ms": 113.0,
+      "duration_ms": 101.6,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2661,8 +2672,8 @@
     {
       "id": 30,
       "arm": "agent",
-      "duration_ms": 870.5,
-      "tool_calls": 11,
+      "duration_ms": 691.4,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -2672,6 +2683,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -2736,7 +2748,7 @@
     {
       "id": 30,
       "arm": "baseline",
-      "duration_ms": 376.3,
+      "duration_ms": 318.7,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2805,13 +2817,14 @@
     {
       "id": 31,
       "arm": "agent",
-      "duration_ms": 165.4,
-      "tool_calls": 2,
+      "duration_ms": 173.0,
+      "tool_calls": 3,
       "events": [
         "refuse"
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants"
       ],
       "issues": [],
@@ -2828,7 +2841,7 @@
     {
       "id": 31,
       "arm": "baseline",
-      "duration_ms": 106.1,
+      "duration_ms": 139.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2851,7 +2864,7 @@
     {
       "id": 32,
       "arm": "agent",
-      "duration_ms": 126.3,
+      "duration_ms": 108.7,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2873,7 +2886,7 @@
     {
       "id": 32,
       "arm": "baseline",
-      "duration_ms": 87.9,
+      "duration_ms": 93.0,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2895,7 +2908,7 @@
     {
       "id": 33,
       "arm": "agent",
-      "duration_ms": 161.6,
+      "duration_ms": 173.1,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2918,7 +2931,7 @@
     {
       "id": 33,
       "arm": "baseline",
-      "duration_ms": 113.6,
+      "duration_ms": 98.2,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2941,7 +2954,7 @@
     {
       "id": 34,
       "arm": "agent",
-      "duration_ms": 179.1,
+      "duration_ms": 131.3,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2964,7 +2977,7 @@
     {
       "id": 34,
       "arm": "baseline",
-      "duration_ms": 110.9,
+      "duration_ms": 113.2,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2987,8 +3000,8 @@
     {
       "id": 35,
       "arm": "agent",
-      "duration_ms": 831.7,
-      "tool_calls": 11,
+      "duration_ms": 793.4,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -2998,6 +3011,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -3062,7 +3076,7 @@
     {
       "id": 35,
       "arm": "baseline",
-      "duration_ms": 399.1,
+      "duration_ms": 364.8,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3131,7 +3145,7 @@
     {
       "id": 36,
       "arm": "agent",
-      "duration_ms": 758.8,
+      "duration_ms": 584.0,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -3202,7 +3216,7 @@
     {
       "id": 36,
       "arm": "baseline",
-      "duration_ms": 991.4,
+      "duration_ms": 305.1,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3271,8 +3285,8 @@
     {
       "id": 37,
       "arm": "agent",
-      "duration_ms": 883.1,
-      "tool_calls": 11,
+      "duration_ms": 799.4,
+      "tool_calls": 12,
       "events": [
         "results",
         "preview",
@@ -3282,6 +3296,7 @@
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants",
         "view_cart",
         "search_restaurants",
@@ -3346,7 +3361,7 @@
     {
       "id": 37,
       "arm": "baseline",
-      "duration_ms": 429.3,
+      "duration_ms": 403.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3415,13 +3430,14 @@
     {
       "id": 38,
       "arm": "agent",
-      "duration_ms": 159.4,
-      "tool_calls": 2,
+      "duration_ms": 221.3,
+      "tool_calls": 3,
       "events": [
         "refuse"
       ],
       "tools": [
         "view_cart",
+        "add_to_cart",
         "search_restaurants"
       ],
       "issues": [],
@@ -3438,7 +3454,7 @@
     {
       "id": 38,
       "arm": "baseline",
-      "duration_ms": 126.1,
+      "duration_ms": 148.8,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3461,7 +3477,7 @@
     {
       "id": 39,
       "arm": "agent",
-      "duration_ms": 134.2,
+      "duration_ms": 203.3,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -3483,7 +3499,7 @@
     {
       "id": 39,
       "arm": "baseline",
-      "duration_ms": 99.5,
+      "duration_ms": 157.7,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -3505,7 +3521,7 @@
     {
       "id": 40,
       "arm": "agent",
-      "duration_ms": 171.0,
+      "duration_ms": 177.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3528,7 +3544,7 @@
     {
       "id": 40,
       "arm": "baseline",
-      "duration_ms": 117.3,
+      "duration_ms": 233.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3555,8 +3571,8 @@
     "orders": 0,
     "refusals": 0,
     "clarifications": 0,
-    "mean_ms": 221.9,
-    "avg_tools": 1.87,
+    "mean_ms": 197.4,
+    "avg_tools": 2.28,
     "model_calls": 0,
     "cost_usd": 0
   },
@@ -3574,12 +3590,12 @@
       "refusals": 13,
       "clarifications": 6,
       "avg_steps_to_preview": 1.71,
-      "avg_tools": 5.42,
+      "avg_tools": 5.83,
       "model_calls": 0,
       "tokens": 0,
       "cost_usd": 0,
-      "mean_ms": 486.7,
-      "p95_ms": 1045.4,
+      "mean_ms": 440.5,
+      "p95_ms": 1002.1,
       "violations": {}
     },
     "baseline": {
@@ -3599,8 +3615,8 @@
       "model_calls": 0,
       "tokens": 0,
       "cost_usd": 0,
-      "mean_ms": 264.8,
-      "p95_ms": 661.6,
+      "mean_ms": 243.1,
+      "p95_ms": 511.1,
       "violations": {}
     }
   }
