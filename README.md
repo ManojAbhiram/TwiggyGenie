@@ -23,7 +23,9 @@ Twiggy Genie is a simulated food-ordering service for six Indian cities. Custome
 
 The built-in assistant works without a model key. Six optional adapters have simulated integration coverage. Live provider validation requires authorized credentials.
 
-For the hosted setup, see [Oracle Cloud deployment and recovery](docs/ORACLE_CLOUD.md). One Hyderabad Micro VM runs the application and PostgreSQL behind Nginx with automatic HTTPS certificate renewal.
+[Open the live demo](https://twiggygenie-abhiram.run.place/) · [Oracle Cloud deployment and recovery](docs/ORACLE_CLOUD.md)
+
+One Hyderabad Micro VM runs the application and PostgreSQL behind Nginx with automatic HTTPS certificate renewal.
 
 ## Try it on Windows
 

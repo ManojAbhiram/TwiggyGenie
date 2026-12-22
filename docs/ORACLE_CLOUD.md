@@ -38,6 +38,23 @@ sudo journalctl -u twiggy-cert.service -n 40 --no-pager
 sudo sh -c 'cd /opt/twiggygenie/src && docker compose -p twiggygenie ps'
 ```
 
+## Connect a domain
+
+The live storefront is [twiggygenie-abhiram.run.place](https://twiggygenie-abhiram.run.place/). The domain and the VM's IP address each have a certificate. HTTP and old IP links redirect to the domain. The IP's HTTPS health check remains available directly.
+
+For a new deployment, point the DNS A record at the VM's public IPv4 address and check that no other A or AAAA records point elsewhere. Wait until the IP site works. Copy [domain.sh](../deploy/oci/domain.sh) to the VM and run it as root with the hostname and VM address.
+
+```bash
+read -r -p 'VM public IPv4 address? ' VM_PUBLIC_IP
+sudo bash domain.sh twiggygenie-abhiram.run.place "$VM_PUBLIC_IP"
+```
+
+The script verifies DNS, obtains the certificate, backs up configuration under `/opt/twiggygenie/before-domain.*` and updates `PUBLIC_URL`. A temporary copy of the same image listens on loopback during the app restart. PostgreSQL stays online. Keep the backups private because they include `.env`.
+
+The `twiggy-cert.timer` service schedule checks both certificates every six hours. [Certbot's deployment hook](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates) reloads Nginx after renewal. Test domain validation with `sudo /opt/twiggygenie/acme/bin/certbot renew --dry-run --cert-name twiggygenie-abhiram.run.place`.
+
+Sign in again after switching hosts. Configure external MCP clients with `https://twiggygenie-abhiram.run.place/mcp` directly. If enabling Google sign-in, register `https://twiggygenie-abhiram.run.place/api/auth/google/callback`.
+
 ## Operate and recover
 
 - **Access**. When the administrator's IP changes, rebuild the ZIP with the same key and the new address. Apply only a plan that updates the dedicated security list as expected. SSH key changes in metadata do not update an existing guest automatically.
