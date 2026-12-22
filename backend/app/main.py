@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
@@ -99,7 +100,7 @@ class Boundary:
                         (b"referrer-policy", b"no-referrer"),
                     ]
                 )
-                if scope["path"].startswith("/api"):
+                if scope["path"].startswith("/api") or scope["path"] == "/healthz":
                     msg["headers"].append((b"cache-control", b"no-store"))
             await send(msg)
 
@@ -125,7 +126,11 @@ async def tool_schemas():
 async def health():
     async with db.engine.connect() as conn:
         await conn.execute(text("SELECT 1"))
-    return {"status": "ok", "cities": len(seed.cities), "version": "1.0.0"}
+    payload = {"status": "ok", "cities": len(seed.cities), "version": "1.0.0"}
+    release = os.getenv("TWIGGY_RELEASE_SHA", "")
+    if re.fullmatch(r"[0-9a-f]{40}", release):
+        payload["release"] = release
+    return payload
 
 
 class Endpoint:
