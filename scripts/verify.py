@@ -111,9 +111,10 @@ def quality_checks():
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     if not npm:
         raise RuntimeError("Install Node.js and npm first.")
-    targets = ["backend", "examples", "frontend/tests", "scripts/verify.py"]
+    targets = ["backend", "examples", "frontend/tests", "scripts"]
     run(PYTHON, "-m", "ruff", "check", *targets)
     run(PYTHON, "-m", "ruff", "format", "--check", *targets)
+    run(PYTHON, "-m", "unittest", "discover", "-s", "scripts")
     run(npm, "--prefix", "frontend", "run", "format:check")
     run(npm, "--prefix", "frontend", "test")
     run(npm, "--prefix", "frontend", "run", "build")
