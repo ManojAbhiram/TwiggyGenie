@@ -7,7 +7,7 @@ import {
   useReducedMotion,
   type HTMLMotionProps,
 } from 'motion/react'
-import { Check, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { Check, Eye, EyeOff, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { usePointerGlow } from './layout'
 
 const layer = 'tw-pointer-events-none tw-absolute tw-inset-0'
@@ -175,16 +175,62 @@ export function Label(props: ComponentProps<'label'>) {
   return <label {...props} />
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+function InputFrame({ children }: { children: ReactNode }) {
   const { move, background } = usePointerGlow()
+  return (
+    <motion.span className="input-frame tw-relative tw-block tw-min-w-0" onMouseMove={move}>
+      <motion.span aria-hidden="true" className={layer + ' input-glow'} style={{ background }} />
+      {children}
+    </motion.span>
+  )
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Label className="field">
       {label}
-      <motion.span className="input-frame tw-relative tw-block tw-min-w-0" onMouseMove={move}>
-        <motion.span aria-hidden="true" className={layer + ' input-glow'} style={{ background }} />
-        {children}
-      </motion.span>
+      <InputFrame>{children}</InputFrame>
     </Label>
+  )
+}
+
+export function PasswordInput({
+  label,
+  id: providedId,
+  toggleLabel = label.toLowerCase(),
+  ...props
+}: Omit<ComponentProps<'input'>, 'type'> & { label: string; toggleLabel?: string }) {
+  const generatedId = useId()
+  const id = providedId ?? generatedId
+  const [visible, setVisible] = useState(false)
+  const action = (visible ? 'Hide ' : 'Show ') + toggleLabel
+  const Icon = visible ? EyeOff : Eye
+  return (
+    <div className="field password-field">
+      <Label htmlFor={id}>{label}</Label>
+      <InputFrame>
+        <input
+          id={id}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          {...props}
+          type={visible ? 'text' : 'password'}
+        />
+        <StatefulButton
+          type="button"
+          className="password-toggle"
+          aria-label={action}
+          title={action}
+          aria-controls={id}
+          disabled={props.disabled}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setVisible((shown) => !shown)}
+        >
+          <Icon aria-hidden="true" />
+        </StatefulButton>
+      </InputFrame>
+    </div>
   )
 }
 

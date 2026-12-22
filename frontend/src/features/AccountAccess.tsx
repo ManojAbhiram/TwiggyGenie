@@ -10,7 +10,12 @@ import {
   MailCheck,
   X,
 } from 'lucide-react'
-import { AnimatedModal, Input, StatefulButton as Button } from '../components/ui/controls'
+import {
+  AnimatedModal,
+  Input,
+  PasswordInput,
+  StatefulButton as Button,
+} from '../components/ui/controls'
 import { api, errorText, Failure, type Profile } from '../lib/api'
 import { useApp } from '../lib/context'
 import './account.css'
@@ -411,18 +416,17 @@ export function AccountCallback({ link, onClose }: { link: AccountLink; onClose:
                   Choose a password with at least 8 characters. Resetting it signs you out on all
                   devices and revokes linked assistants and group invites.
                 </p>
-                <Input
+                <PasswordInput
                   label="New password"
-                  type="password"
                   autoComplete="new-password"
                   name="password"
                   required
                   minLength={8}
                   maxLength={256}
                 />
-                <Input
+                <PasswordInput
                   label="Confirm new password"
-                  type="password"
+                  toggleLabel="password confirmation"
                   autoComplete="new-password"
                   name="confirm"
                   required

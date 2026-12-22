@@ -109,6 +109,28 @@ legend {
   opacity: 0.65;
   border-radius: 13px;
 }
+.password-field input {
+  padding-inline-end: 50px;
+}
+.password-field input::-ms-reveal {
+  display: none;
+}
+.password-toggle {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  padding: 0;
+  color: var(--muted);
+}
+.password-toggle:focus-visible {
+  outline-offset: -4px;
+}
+.password-toggle svg {
+  width: 20px;
+  height: 20px;
+}
 select {
   text-transform: capitalize;
 }

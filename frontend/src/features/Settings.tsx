@@ -12,7 +12,14 @@ import {
 } from 'lucide-react'
 import { api, errorText, when, dietNames, type AI, type Profile, type Params } from '../lib/api'
 import { useApp } from '../lib/context'
-import { StatefulButton as Button, Field, Input, HoverEffect, Tabs } from '../components/ui/controls'
+import {
+  StatefulButton as Button,
+  Field,
+  Input,
+  PasswordInput,
+  HoverEffect,
+  Tabs,
+} from '../components/ui/controls'
 import { BentoGrid, BentoGridItem, TextGenerateEffect } from '../components/ui/layout'
 import { AccountAccess, ForgotPassword, startGoogle, type AccountProps } from './AccountAccess'
 
@@ -202,10 +209,9 @@ export function Account({ options, onOrderEmailsChange }: AccountProps) {
               onChange={(e) => changeEmail(e.target.value)}
               maxLength={254}
             />
-            <Input
+            <PasswordInput
               key={register ? 'new' : 'existing'}
               label="Password"
-              type="password"
               name="password"
               autoComplete={register ? 'new-password' : 'current-password'}
               required

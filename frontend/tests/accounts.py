@@ -49,6 +49,14 @@ def check(browser, url, messages):
     def button(label):
         return page.get_by_role("button", name=label, exact=True).first
 
+    def toggle(field, label, value, *, show):
+        control = button(("Show " if show else "Hide ") + label)
+        expect(control).to_have_attribute("type", "button")
+        control.press("Space" if show else "Enter")
+        expect(button(("Hide " if show else "Show ") + label)).to_be_focused()
+        expect(field).to_have_attribute("type", "text" if show else "password")
+        expect(field).to_have_value(value)
+
     def receive(subject):
         message = messages.get(timeout=15)
         assert subject in message["Subject"] and str(message["To"]) == email
@@ -107,22 +115,38 @@ def check(browser, url, messages):
     button("Your profile").click()
     button("Sign out").click()
     button("Sign in").click()
+    secret = modal.locator("input[name=password]")
+    expect(secret).to_have_attribute("type", "password")
+    secret.fill(password)
+    toggle(secret, "password", password, show=True)
+    tabs = modal.get_by_role("group", name="Account access")
+    tabs.get_by_role("button", name="Create account").click()
+    expect(secret).to_have_attribute("type", "password")
+    tabs.get_by_role("button", name="Sign in").click()
     button("Forgot password?").click()
     modal.locator("input[name=email]").fill(email)
     button("Send reset link").click()
     expect(modal).to_contain_text("Check your inbox")
     follow("Reset", "reset")
     new = str(uuid4())
-    modal.locator("input[name=password]").fill(new)
-    modal.locator("input[name=confirm]").fill(password)
+    confirm = modal.locator("input[name=confirm]")
+    secret.fill(new)
+    confirm.fill(password)
+    toggle(secret, "new password", new, show=True)
+    expect(confirm).to_have_attribute("type", "password")
+    toggle(confirm, "password confirmation", password, show=True)
+    expect(secret).to_have_attribute("type", "text")
+    toggle(secret, "new password", new, show=False)
+    expect(confirm).to_have_attribute("type", "text")
+    toggle(confirm, "password confirmation", password, show=False)
     button("Reset password").click()
     expect(modal).to_contain_text("don’t match")
-    modal.locator("input[name=confirm]").fill(new)
+    confirm.fill(new)
     button("Reset password").click()
     expect(modal).to_contain_text("Welcome to Twiggy Genie")
     assert "revoked" in receive("password was changed")
     modal.locator("input[name=email]").fill(email)
-    modal.locator("input[name=password]").fill(new)
+    secret.fill(new)
     modal.locator("form button[type=submit]").click()
     expect(button("Your profile")).to_be_visible()
 
@@ -162,7 +186,7 @@ def check(browser, url, messages):
     assert guest.evaluate("location.hash") == ""
     guest.close()
     print(
-        "PASS: SMTP verification, preferences, receipt, cancellation, reset, sign-in, inactivity and Google denial"
+        "PASS: SMTP verification, preferences, receipt, cancellation, password visibility, reset, sign-in, inactivity and Google denial"
     )
 
 
