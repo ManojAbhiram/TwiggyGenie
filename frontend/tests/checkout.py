@@ -32,7 +32,7 @@ def check(url: str):
             click("Sign in")
             click("Create account")
             page.get_by_label("Email address").fill(f"{uuid4()}@example.test")
-            page.get_by_label("Password").fill(str(uuid4()))
+            page.get_by_label("Password", exact=True).fill(str(uuid4()))
             page.get_by_label("Delivery address").fill("Koramangala test")
             page.locator("form:has(input[name=email]) button[type=submit]").click()
             page.locator(".avatar").wait_for()
