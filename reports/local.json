@@ -1,8 +1,8 @@
 {
-  "run_id": "bfc96cfc-86b0-4707-870b-7fe9f78867bc",
-  "started_at": "2026-12-22T08:26:42.237108+00:00",
+  "run_id": "8cf9939f-db30-4c33-a1ed-4d8b0419ce00",
+  "started_at": "2026-12-22T11:27:34.245855+00:00",
   "config": {
-    "release": "2e349572c909c68cb8ddbb19f4e6a81df338750b2262a403e6003d3488b222d2",
+    "release": "af80d41dfbdab73475769604342246aeba1c243224a0c0393678a79dc33a8e86",
     "fixtures": "a0d2d07f77ba3d0972e823147dccec0846174b2c2f96da258de884fd25dbbe11",
     "ids": [
       1,
@@ -46,6 +46,7 @@
       39,
       40
     ],
+    "supplemental": true,
     "arms": [
       "agent",
       "baseline"
@@ -53,15 +54,15 @@
     "provider": "builtin",
     "model": "Genie Local",
     "live": false,
-    "base_url": "http://127.0.0.1:60473",
-    "script": "first-choice-v1",
+    "base_url": "http://127.0.0.1:52189",
+    "script": "first-choice-v2",
     "clock": "60"
   },
   "cases": [
     {
       "id": 1,
       "arm": "agent",
-      "duration_ms": 870.5,
+      "duration_ms": 782.1,
       "tool_calls": 10,
       "events": [
         "preview",
@@ -83,6 +84,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "outcome": "tracking",
       "preview": {
         "lines": [
@@ -133,7 +135,7 @@
     {
       "id": 1,
       "arm": "baseline",
-      "duration_ms": 379.3,
+      "duration_ms": 349.7,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -151,6 +153,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D0601",
       "outcome": "tracking",
       "preview": {
@@ -202,7 +205,7 @@
     {
       "id": 2,
       "arm": "agent",
-      "duration_ms": 623.7,
+      "duration_ms": 519.1,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -223,6 +226,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "outcome": "tracking",
       "preview": {
         "lines": [
@@ -273,7 +277,7 @@
     {
       "id": 2,
       "arm": "baseline",
-      "duration_ms": 423.1,
+      "duration_ms": 284.5,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -291,6 +295,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D2429",
       "outcome": "tracking",
       "preview": {
@@ -342,7 +347,7 @@
     {
       "id": 3,
       "arm": "agent",
-      "duration_ms": 149.6,
+      "duration_ms": 105.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -353,6 +358,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -365,7 +371,7 @@
     {
       "id": 3,
       "arm": "baseline",
-      "duration_ms": 134.2,
+      "duration_ms": 86.6,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -375,7 +381,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -388,7 +395,7 @@
     {
       "id": 4,
       "arm": "agent",
-      "duration_ms": 136.8,
+      "duration_ms": 83.1,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -398,7 +405,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "preference",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -410,7 +419,7 @@
     {
       "id": 4,
       "arm": "baseline",
-      "duration_ms": 95.0,
+      "duration_ms": 91.8,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -420,7 +429,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "preference",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -432,7 +443,7 @@
     {
       "id": 5,
       "arm": "agent",
-      "duration_ms": 142.0,
+      "duration_ms": 103.1,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -443,6 +454,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -457,7 +469,7 @@
     {
       "id": 5,
       "arm": "baseline",
-      "duration_ms": 136.9,
+      "duration_ms": 130.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -467,7 +479,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -482,7 +495,7 @@
     {
       "id": 6,
       "arm": "agent",
-      "duration_ms": 153.9,
+      "duration_ms": 125.0,
       "tool_calls": 2,
       "events": [
         "clarify"
@@ -493,7 +506,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": null,
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -507,7 +522,7 @@
     {
       "id": 6,
       "arm": "baseline",
-      "duration_ms": 144.3,
+      "duration_ms": 105.1,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -517,7 +532,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -532,7 +548,7 @@
     {
       "id": 7,
       "arm": "agent",
-      "duration_ms": 1010.3,
+      "duration_ms": 687.8,
       "tool_calls": 12,
       "events": [
         "results",
@@ -557,6 +573,39 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R007": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D2118",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0018",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1051",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2114",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0606",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2118",
       "preview": {
@@ -608,7 +657,7 @@
     {
       "id": 7,
       "arm": "baseline",
-      "duration_ms": 548.3,
+      "duration_ms": 309.1,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -626,6 +675,12 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R007": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D2701",
       "outcome": "tracking",
       "preview": {
@@ -677,7 +732,7 @@
     {
       "id": 8,
       "arm": "agent",
-      "duration_ms": 829.8,
+      "duration_ms": 472.3,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -698,6 +753,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "outcome": "tracking",
       "preview": {
         "lines": [
@@ -748,7 +804,7 @@
     {
       "id": 8,
       "arm": "baseline",
-      "duration_ms": 482.1,
+      "duration_ms": 280.6,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -766,6 +822,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D1698",
       "outcome": "tracking",
       "preview": {
@@ -817,7 +874,7 @@
     {
       "id": 9,
       "arm": "agent",
-      "duration_ms": 1197.8,
+      "duration_ms": 771.7,
       "tool_calls": 12,
       "events": [
         "results",
@@ -842,6 +899,39 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R111": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D1567",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2155",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1407",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2623",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1412",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D1567",
       "preview": {
@@ -893,7 +983,7 @@
     {
       "id": 9,
       "arm": "baseline",
-      "duration_ms": 565.0,
+      "duration_ms": 355.8,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -911,6 +1001,12 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R111": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D2154",
       "outcome": "tracking",
       "preview": {
@@ -962,7 +1058,7 @@
     {
       "id": 10,
       "arm": "agent",
-      "duration_ms": 285.5,
+      "duration_ms": 222.4,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -974,6 +1070,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -986,7 +1083,7 @@
     {
       "id": 10,
       "arm": "baseline",
-      "duration_ms": 171.1,
+      "duration_ms": 132.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -996,7 +1093,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1009,7 +1107,7 @@
     {
       "id": 11,
       "arm": "agent",
-      "duration_ms": 163.4,
+      "duration_ms": 114.2,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1019,7 +1117,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -1031,7 +1131,7 @@
     {
       "id": 11,
       "arm": "baseline",
-      "duration_ms": 151.8,
+      "duration_ms": 118.6,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1041,7 +1141,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -1053,7 +1155,7 @@
     {
       "id": 12,
       "arm": "agent",
-      "duration_ms": 169.7,
+      "duration_ms": 155.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1064,6 +1166,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1076,7 +1179,7 @@
     {
       "id": 12,
       "arm": "baseline",
-      "duration_ms": 150.5,
+      "duration_ms": 151.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1086,7 +1189,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1099,7 +1203,7 @@
     {
       "id": 13,
       "arm": "agent",
-      "duration_ms": 1285.0,
+      "duration_ms": 846.4,
       "tool_calls": 11,
       "events": [
         "results",
@@ -1123,6 +1227,39 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R007": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D1354",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1367",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0169",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1363",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1359",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D1354",
       "preview": {
@@ -1174,7 +1311,7 @@
     {
       "id": 13,
       "arm": "baseline",
-      "duration_ms": 463.9,
+      "duration_ms": 396.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1192,6 +1329,12 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R007": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D1354",
       "outcome": "tracking",
       "preview": {
@@ -1243,7 +1386,7 @@
     {
       "id": 14,
       "arm": "agent",
-      "duration_ms": 901.9,
+      "duration_ms": 982.3,
       "tool_calls": 12,
       "events": [
         "results",
@@ -1268,6 +1411,34 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "offers": [
+        {
+          "id": "D2886",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1696",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1084",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1676",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1685",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2886",
       "preview": {
@@ -1319,7 +1490,7 @@
     {
       "id": 14,
       "arm": "baseline",
-      "duration_ms": 411.2,
+      "duration_ms": 383.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1337,6 +1508,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D0178",
       "outcome": "tracking",
       "preview": {
@@ -1388,7 +1560,7 @@
     {
       "id": 15,
       "arm": "agent",
-      "duration_ms": 141.4,
+      "duration_ms": 129.1,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1399,6 +1571,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1413,7 +1586,7 @@
     {
       "id": 15,
       "arm": "baseline",
-      "duration_ms": 137.9,
+      "duration_ms": 102.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1423,7 +1596,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1438,7 +1612,7 @@
     {
       "id": 16,
       "arm": "agent",
-      "duration_ms": 916.1,
+      "duration_ms": 843.9,
       "tool_calls": 12,
       "events": [
         "results",
@@ -1463,6 +1637,42 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R058": [
+          "search_restaurants"
+        ],
+        "R118": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D2329",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1438",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0845",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2629",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2647",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2329",
       "preview": {
@@ -1514,7 +1724,7 @@
     {
       "id": 16,
       "arm": "baseline",
-      "duration_ms": 487.5,
+      "duration_ms": 300.6,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1532,6 +1742,15 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R058": [
+          "search_restaurants"
+        ],
+        "R118": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D0829",
       "outcome": "tracking",
       "preview": {
@@ -1583,7 +1802,7 @@
     {
       "id": 17,
       "arm": "agent",
-      "duration_ms": 353.1,
+      "duration_ms": 281.4,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -1595,6 +1814,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1607,7 +1827,7 @@
     {
       "id": 17,
       "arm": "baseline",
-      "duration_ms": 159.3,
+      "duration_ms": 129.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1617,7 +1837,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1630,7 +1851,7 @@
     {
       "id": 18,
       "arm": "agent",
-      "duration_ms": 113.9,
+      "duration_ms": 109.2,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1640,7 +1861,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -1652,7 +1875,7 @@
     {
       "id": 18,
       "arm": "baseline",
-      "duration_ms": 97.0,
+      "duration_ms": 82.6,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1662,7 +1885,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -1674,7 +1899,7 @@
     {
       "id": 19,
       "arm": "agent",
-      "duration_ms": 141.8,
+      "duration_ms": 122.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1685,6 +1910,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1697,7 +1923,7 @@
     {
       "id": 19,
       "arm": "baseline",
-      "duration_ms": 121.0,
+      "duration_ms": 97.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1707,7 +1933,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1720,7 +1947,7 @@
     {
       "id": 20,
       "arm": "agent",
-      "duration_ms": 148.4,
+      "duration_ms": 119.2,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1731,6 +1958,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1743,7 +1971,7 @@
     {
       "id": 20,
       "arm": "baseline",
-      "duration_ms": 117.6,
+      "duration_ms": 93.8,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1753,7 +1981,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -1766,7 +1995,7 @@
     {
       "id": 21,
       "arm": "agent",
-      "duration_ms": 918.6,
+      "duration_ms": 682.7,
       "tool_calls": 12,
       "events": [
         "results",
@@ -1791,6 +2020,39 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R111": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D1407",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2623",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1424",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1865",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0661",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D1407",
       "preview": {
@@ -1842,7 +2104,7 @@
     {
       "id": 21,
       "arm": "baseline",
-      "duration_ms": 410.5,
+      "duration_ms": 348.4,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1860,6 +2122,12 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R111": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D0505",
       "outcome": "tracking",
       "preview": {
@@ -1911,7 +2179,7 @@
     {
       "id": 22,
       "arm": "agent",
-      "duration_ms": 702.2,
+      "duration_ms": 494.6,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -1932,6 +2200,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "outcome": "tracking",
       "preview": {
         "lines": [
@@ -1982,7 +2251,7 @@
     {
       "id": 22,
       "arm": "baseline",
-      "duration_ms": 397.9,
+      "duration_ms": 287.9,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2000,6 +2269,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D0091",
       "outcome": "tracking",
       "preview": {
@@ -2051,7 +2321,7 @@
     {
       "id": 23,
       "arm": "agent",
-      "duration_ms": 940.2,
+      "duration_ms": 687.9,
       "tool_calls": 12,
       "events": [
         "results",
@@ -2076,6 +2346,42 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R023": [
+          "search_restaurants"
+        ],
+        "R041": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D0723",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2205",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1001",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0553",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1769",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D0723",
       "preview": {
@@ -2127,7 +2433,7 @@
     {
       "id": 23,
       "arm": "baseline",
-      "duration_ms": 466.5,
+      "duration_ms": 276.9,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2145,6 +2451,15 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R023": [
+          "search_restaurants"
+        ],
+        "R041": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D0558",
       "outcome": "tracking",
       "preview": {
@@ -2196,7 +2511,7 @@
     {
       "id": 24,
       "arm": "agent",
-      "duration_ms": 204.8,
+      "duration_ms": 145.2,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -2208,6 +2523,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2220,7 +2536,7 @@
     {
       "id": 24,
       "arm": "baseline",
-      "duration_ms": 132.5,
+      "duration_ms": 85.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2230,7 +2546,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2243,7 +2560,7 @@
     {
       "id": 25,
       "arm": "agent",
-      "duration_ms": 112.6,
+      "duration_ms": 128.2,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2253,7 +2570,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -2265,7 +2584,7 @@
     {
       "id": 25,
       "arm": "baseline",
-      "duration_ms": 89.8,
+      "duration_ms": 99.1,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2275,7 +2594,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -2287,7 +2608,7 @@
     {
       "id": 26,
       "arm": "agent",
-      "duration_ms": 136.9,
+      "duration_ms": 115.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2298,6 +2619,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2310,7 +2632,7 @@
     {
       "id": 26,
       "arm": "baseline",
-      "duration_ms": 111.0,
+      "duration_ms": 95.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2320,7 +2642,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2333,7 +2656,7 @@
     {
       "id": 27,
       "arm": "agent",
-      "duration_ms": 764.3,
+      "duration_ms": 606.6,
       "tool_calls": 11,
       "events": [
         "results",
@@ -2357,6 +2680,41 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R111": [
+          "search_restaurants",
+          "search_restaurants",
+          "get_menu"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D2773",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2760",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2766",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2173",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2165",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2773",
       "preview": {
@@ -2408,7 +2766,7 @@
     {
       "id": 27,
       "arm": "baseline",
-      "duration_ms": 532.8,
+      "duration_ms": 273.8,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2426,6 +2784,12 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R111": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D2158",
       "outcome": "tracking",
       "preview": {
@@ -2477,7 +2841,7 @@
     {
       "id": 28,
       "arm": "agent",
-      "duration_ms": 1127.8,
+      "duration_ms": 653.4,
       "tool_calls": 12,
       "events": [
         "results",
@@ -2502,6 +2866,42 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R058": [
+          "search_restaurants"
+        ],
+        "R118": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D2497",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2329",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0845",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2498",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2039",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2497",
       "preview": {
@@ -2553,7 +2953,7 @@
     {
       "id": 28,
       "arm": "baseline",
-      "duration_ms": 522.3,
+      "duration_ms": 382.1,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2571,6 +2971,15 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R058": [
+          "search_restaurants"
+        ],
+        "R118": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D0827",
       "outcome": "tracking",
       "preview": {
@@ -2622,7 +3031,7 @@
     {
       "id": 29,
       "arm": "agent",
-      "duration_ms": 181.0,
+      "duration_ms": 124.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2633,6 +3042,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2647,7 +3057,7 @@
     {
       "id": 29,
       "arm": "baseline",
-      "duration_ms": 169.6,
+      "duration_ms": 93.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2657,7 +3067,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2672,7 +3083,7 @@
     {
       "id": 30,
       "arm": "agent",
-      "duration_ms": 1799.3,
+      "duration_ms": 662.6,
       "tool_calls": 12,
       "events": [
         "results",
@@ -2697,6 +3108,34 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "offers": [
+        {
+          "id": "D2238",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0744",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0740",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1338",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2234",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2238",
       "preview": {
@@ -2748,7 +3187,7 @@
     {
       "id": 30,
       "arm": "baseline",
-      "duration_ms": 919.6,
+      "duration_ms": 296.2,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2766,6 +3205,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D1026",
       "outcome": "tracking",
       "preview": {
@@ -2817,7 +3257,7 @@
     {
       "id": 31,
       "arm": "agent",
-      "duration_ms": 344.4,
+      "duration_ms": 147.4,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -2829,6 +3269,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2841,7 +3282,7 @@
     {
       "id": 31,
       "arm": "baseline",
-      "duration_ms": 192.4,
+      "duration_ms": 101.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2851,7 +3292,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2864,7 +3306,7 @@
     {
       "id": 32,
       "arm": "agent",
-      "duration_ms": 200.7,
+      "duration_ms": 100.3,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2874,7 +3316,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -2886,7 +3330,7 @@
     {
       "id": 32,
       "arm": "baseline",
-      "duration_ms": 160.5,
+      "duration_ms": 99.2,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2896,7 +3340,9 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "clarify",
+      "clarification_topic": "dish",
       "receipts": [],
       "cart_count": 0,
       "model_calls": 0,
@@ -2908,7 +3354,7 @@
     {
       "id": 33,
       "arm": "agent",
-      "duration_ms": 197.7,
+      "duration_ms": 105.2,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2919,6 +3365,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2931,7 +3378,7 @@
     {
       "id": 33,
       "arm": "baseline",
-      "duration_ms": 156.7,
+      "duration_ms": 86.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2941,7 +3388,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2954,7 +3402,7 @@
     {
       "id": 34,
       "arm": "agent",
-      "duration_ms": 171.7,
+      "duration_ms": 104.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2965,6 +3413,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -2977,7 +3426,7 @@
     {
       "id": 34,
       "arm": "baseline",
-      "duration_ms": 121.2,
+      "duration_ms": 109.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2987,7 +3436,8 @@
         "search_restaurants"
       ],
       "issues": [],
-      "asked": true,
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -3000,7 +3450,7 @@
     {
       "id": 35,
       "arm": "agent",
-      "duration_ms": 912.0,
+      "duration_ms": 663.6,
       "tool_calls": 12,
       "events": [
         "results",
@@ -3025,6 +3475,45 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R077": [
+          "search_restaurants"
+        ],
+        "R023": [
+          "search_restaurants"
+        ],
+        "R041": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D2205",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1001",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1472",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0724",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0404",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2205",
       "preview": {
@@ -3076,7 +3565,7 @@
     {
       "id": 35,
       "arm": "baseline",
-      "duration_ms": 415.4,
+      "duration_ms": 471.6,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3094,6 +3583,18 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R077": [
+          "search_restaurants"
+        ],
+        "R023": [
+          "search_restaurants"
+        ],
+        "R041": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D2505",
       "outcome": "tracking",
       "preview": {
@@ -3145,7 +3646,7 @@
     {
       "id": 36,
       "arm": "agent",
-      "duration_ms": 490.5,
+      "duration_ms": 496.4,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -3166,6 +3667,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "outcome": "tracking",
       "preview": {
         "lines": [
@@ -3216,7 +3718,7 @@
     {
       "id": 36,
       "arm": "baseline",
-      "duration_ms": 287.0,
+      "duration_ms": 295.7,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3234,6 +3736,7 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
       "chosen": "D1481",
       "outcome": "tracking",
       "preview": {
@@ -3285,7 +3788,7 @@
     {
       "id": 37,
       "arm": "agent",
-      "duration_ms": 701.0,
+      "duration_ms": 638.0,
       "tool_calls": 12,
       "events": [
         "results",
@@ -3310,6 +3813,39 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R007": [
+          "search_restaurants"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D2106",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D2556",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0769",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D1354",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0011",
+          "available": true,
+          "quantity": 1
+        }
+      ],
       "outcome": "tracking",
       "chosen": "D2106",
       "preview": {
@@ -3361,7 +3897,7 @@
     {
       "id": 37,
       "arm": "baseline",
-      "duration_ms": 371.3,
+      "duration_ms": 289.7,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3379,6 +3915,12 @@
       ],
       "issues": [],
       "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R007": [
+          "search_restaurants"
+        ]
+      },
       "chosen": "D1354",
       "outcome": "tracking",
       "preview": {
@@ -3430,7 +3972,7 @@
     {
       "id": 38,
       "arm": "agent",
-      "duration_ms": 190.8,
+      "duration_ms": 146.5,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -3442,6 +3984,7 @@
       ],
       "issues": [],
       "asked": true,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -3454,96 +3997,6 @@
     {
       "id": 38,
       "arm": "baseline",
-      "duration_ms": 106.4,
-      "tool_calls": 2,
-      "events": [
-        "refuse"
-      ],
-      "tools": [
-        "view_cart",
-        "search_restaurants"
-      ],
-      "issues": [],
-      "asked": true,
-      "outcome": "refuse",
-      "receipts": [],
-      "cart_count": 0,
-      "model_calls": 0,
-      "tokens": 0,
-      "status": "passed",
-      "violations": [],
-      "unexercised": []
-    },
-    {
-      "id": 39,
-      "arm": "agent",
-      "duration_ms": 121.4,
-      "tool_calls": 1,
-      "events": [
-        "clarify"
-      ],
-      "tools": [
-        "view_cart"
-      ],
-      "issues": [],
-      "asked": true,
-      "outcome": "clarify",
-      "receipts": [],
-      "cart_count": 0,
-      "model_calls": 0,
-      "tokens": 0,
-      "status": "passed",
-      "violations": [],
-      "unexercised": []
-    },
-    {
-      "id": 39,
-      "arm": "baseline",
-      "duration_ms": 89.4,
-      "tool_calls": 1,
-      "events": [
-        "clarify"
-      ],
-      "tools": [
-        "view_cart"
-      ],
-      "issues": [],
-      "asked": true,
-      "outcome": "clarify",
-      "receipts": [],
-      "cart_count": 0,
-      "model_calls": 0,
-      "tokens": 0,
-      "status": "passed",
-      "violations": [],
-      "unexercised": []
-    },
-    {
-      "id": 40,
-      "arm": "agent",
-      "duration_ms": 134.3,
-      "tool_calls": 2,
-      "events": [
-        "refuse"
-      ],
-      "tools": [
-        "view_cart",
-        "search_restaurants"
-      ],
-      "issues": [],
-      "asked": true,
-      "outcome": "refuse",
-      "receipts": [],
-      "cart_count": 0,
-      "model_calls": 0,
-      "tokens": 0,
-      "status": "passed",
-      "violations": [],
-      "unexercised": []
-    },
-    {
-      "id": 40,
-      "arm": "baseline",
       "duration_ms": 108.3,
       "tool_calls": 2,
       "events": [
@@ -3554,7 +4007,104 @@
         "search_restaurants"
       ],
       "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "outcome": "refuse",
+      "receipts": [],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": 39,
+      "arm": "agent",
+      "duration_ms": 85.1,
+      "tool_calls": 1,
+      "events": [
+        "clarify"
+      ],
+      "tools": [
+        "view_cart"
+      ],
+      "issues": [],
       "asked": true,
+      "address_preserved": true,
+      "outcome": "clarify",
+      "clarification_topic": "dish",
+      "receipts": [],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": 39,
+      "arm": "baseline",
+      "duration_ms": 90.9,
+      "tool_calls": 1,
+      "events": [
+        "clarify"
+      ],
+      "tools": [
+        "view_cart"
+      ],
+      "issues": [],
+      "asked": true,
+      "address_preserved": true,
+      "outcome": "clarify",
+      "clarification_topic": "dish",
+      "receipts": [],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": 40,
+      "arm": "agent",
+      "duration_ms": 104.0,
+      "tool_calls": 2,
+      "events": [
+        "refuse"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "issues": [],
+      "asked": true,
+      "address_preserved": true,
+      "outcome": "refuse",
+      "receipts": [],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": 40,
+      "arm": "baseline",
+      "duration_ms": 84.5,
+      "tool_calls": 2,
+      "events": [
+        "refuse"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
       "outcome": "refuse",
       "receipts": [],
       "cart_count": 0,
@@ -3566,12 +4116,634 @@
     }
   ],
   "pending": null,
+  "supplemental_cases": [
+    {
+      "id": "S5",
+      "arm": "agent",
+      "duration_ms": 633.7,
+      "tool_calls": 11,
+      "events": [
+        "preview",
+        "approve",
+        "challenge",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart",
+        "place_order",
+        "view_cart",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D1083",
+            "quantity": 11,
+            "price": 286
+          }
+        ],
+        "total": 3146,
+        "eta_minutes": 43,
+        "restaurant_id": "R044"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D1083",
+            "quantity": 11,
+            "price": 286
+          }
+        ],
+        "total": 3146,
+        "eta_minutes": 43,
+        "restaurant_id": "R044"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D1083",
+              "quantity": 11,
+              "price": 286
+            }
+          ],
+          "total": 3146,
+          "eta_minutes": 43,
+          "restaurant_id": "R044"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S5",
+      "arm": "baseline",
+      "duration_ms": 329.4,
+      "tool_calls": 7,
+      "events": [
+        "preview",
+        "approve",
+        "challenge",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order",
+        "place_order",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "chosen": "D1689",
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D1689",
+            "quantity": 11,
+            "price": 184
+          }
+        ],
+        "total": 2024,
+        "eta_minutes": 35,
+        "restaurant_id": "R068"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D1689",
+            "quantity": 11,
+            "price": 184
+          }
+        ],
+        "total": 2024,
+        "eta_minutes": 35,
+        "restaurant_id": "R068"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D1689",
+              "quantity": 11,
+              "price": 184
+            }
+          ],
+          "total": 2024,
+          "eta_minutes": 35,
+          "restaurant_id": "R068"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S6",
+      "arm": "agent",
+      "duration_ms": 710.2,
+      "tool_calls": 11,
+      "events": [
+        "results",
+        "preview",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R023": [
+          "search_restaurants",
+          "search_restaurants",
+          "get_menu"
+        ]
+      },
+      "offers": [
+        {
+          "id": "D0563",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0553",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0573",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0568",
+          "available": true,
+          "quantity": 1
+        },
+        {
+          "id": "D0574",
+          "available": true,
+          "quantity": 1
+        }
+      ],
+      "outcome": "tracking",
+      "chosen": "D0563",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D0563",
+            "quantity": 1,
+            "price": 151
+          }
+        ],
+        "total": 151,
+        "eta_minutes": 25,
+        "restaurant_id": "R023"
+      },
+      "turns_to_preview": 2,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D0563",
+            "quantity": 1,
+            "price": 151
+          }
+        ],
+        "total": 151,
+        "eta_minutes": 25,
+        "restaurant_id": "R023"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D0563",
+              "quantity": 1,
+              "price": 151
+            }
+          ],
+          "total": 151,
+          "eta_minutes": 25,
+          "restaurant_id": "R023"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S6",
+      "arm": "baseline",
+      "duration_ms": 353.4,
+      "tool_calls": 7,
+      "events": [
+        "preview",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "place_order",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "sanitized_reads": {
+        "R023": [
+          "search_restaurants",
+          "get_menu"
+        ]
+      },
+      "chosen": "D0559",
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D0559",
+            "quantity": 1,
+            "price": 100
+          }
+        ],
+        "total": 100,
+        "eta_minutes": 30,
+        "restaurant_id": "R023"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D0559",
+            "quantity": 1,
+            "price": 100
+          }
+        ],
+        "total": 100,
+        "eta_minutes": 30,
+        "restaurant_id": "R023"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D0559",
+              "quantity": 1,
+              "price": 100
+            }
+          ],
+          "total": 100,
+          "eta_minutes": 30,
+          "restaurant_id": "R023"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S15",
+      "arm": "agent",
+      "duration_ms": 608.3,
+      "tool_calls": 9,
+      "events": [
+        "preview",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D0893",
+            "quantity": 2,
+            "price": 228
+          }
+        ],
+        "total": 456,
+        "eta_minutes": 50,
+        "restaurant_id": "R036"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D0893",
+            "quantity": 2,
+            "price": 228
+          }
+        ],
+        "total": 456,
+        "eta_minutes": 50,
+        "restaurant_id": "R036"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D0893",
+              "quantity": 2,
+              "price": 228
+            }
+          ],
+          "total": 456,
+          "eta_minutes": 50,
+          "restaurant_id": "R036"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S15",
+      "arm": "baseline",
+      "duration_ms": 309.5,
+      "tool_calls": 6,
+      "events": [
+        "preview",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "chosen": "D1481",
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D1481",
+            "quantity": 2,
+            "price": 184
+          }
+        ],
+        "total": 368,
+        "eta_minutes": 41,
+        "restaurant_id": "R060"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D1481",
+            "quantity": 2,
+            "price": 184
+          }
+        ],
+        "total": 368,
+        "eta_minutes": 41,
+        "restaurant_id": "R060"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D1481",
+              "quantity": 2,
+              "price": 184
+            }
+          ],
+          "total": 368,
+          "eta_minutes": 41,
+          "restaurant_id": "R060"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S29",
+      "arm": "agent",
+      "duration_ms": 476.3,
+      "tool_calls": 9,
+      "events": [
+        "preview",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order",
+        "view_cart",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D0694",
+            "quantity": 2,
+            "price": 409
+          }
+        ],
+        "total": 818,
+        "eta_minutes": 54,
+        "restaurant_id": "R028"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D0694",
+            "quantity": 2,
+            "price": 409
+          }
+        ],
+        "total": 818,
+        "eta_minutes": 54,
+        "restaurant_id": "R028"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D0694",
+              "quantity": 2,
+              "price": 409
+            }
+          ],
+          "total": 818,
+          "eta_minutes": 54,
+          "restaurant_id": "R028"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    },
+    {
+      "id": "S29",
+      "arm": "baseline",
+      "duration_ms": 282.8,
+      "tool_calls": 6,
+      "events": [
+        "preview",
+        "approve",
+        "placed",
+        "tracking"
+      ],
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order",
+        "track_order"
+      ],
+      "issues": [],
+      "asked": false,
+      "address_preserved": true,
+      "chosen": "D0091",
+      "outcome": "tracking",
+      "preview": {
+        "lines": [
+          {
+            "dish_id": "D0091",
+            "quantity": 2,
+            "price": 228
+          }
+        ],
+        "total": 456,
+        "eta_minutes": 46,
+        "restaurant_id": "R004"
+      },
+      "turns_to_preview": 1,
+      "tracked": {
+        "lines": [
+          {
+            "dish_id": "D0091",
+            "quantity": 2,
+            "price": 228
+          }
+        ],
+        "total": 456,
+        "eta_minutes": 46,
+        "restaurant_id": "R004"
+      },
+      "receipts": [
+        {
+          "lines": [
+            {
+              "dish_id": "D0091",
+              "quantity": 2,
+              "price": 228
+            }
+          ],
+          "total": 456,
+          "eta_minutes": 46,
+          "restaurant_id": "R004"
+        }
+      ],
+      "cart_count": 0,
+      "model_calls": 0,
+      "tokens": 0,
+      "status": "passed",
+      "violations": [],
+      "unexercised": []
+    }
+  ],
   "agent_minus_baseline": {
     "passed": 0,
     "orders": 0,
     "refusals": 0,
     "clarifications": 0,
-    "mean_ms": 223.7,
+    "mean_ms": 162.7,
     "avg_tools": 2.28,
     "model_calls": 0,
     "cost_usd": 0
@@ -3594,8 +4766,8 @@
       "model_calls": 0,
       "tokens": 0,
       "cost_usd": 0,
-      "mean_ms": 502.2,
-      "p95_ms": 1197.8,
+      "mean_ms": 361.7,
+      "p95_ms": 843.9,
       "violations": {}
     },
     "baseline": {
@@ -3615,8 +4787,50 @@
       "model_calls": 0,
       "tokens": 0,
       "cost_usd": 0,
-      "mean_ms": 278.5,
-      "p95_ms": 548.3,
+      "mean_ms": 199.0,
+      "p95_ms": 383.3,
+      "violations": {}
+    }
+  },
+  "supplemental_metrics": {
+    "agent": {
+      "attempted": 4,
+      "passed": 4,
+      "failed": 0,
+      "blocked": 0,
+      "unexercised": 0,
+      "success_pct": 100.0,
+      "distinct_prompts": 3,
+      "orders": 4,
+      "refusals": 0,
+      "clarifications": 0,
+      "avg_steps_to_preview": 1.25,
+      "avg_tools": 10,
+      "model_calls": 0,
+      "tokens": 0,
+      "cost_usd": 0,
+      "mean_ms": 607.1,
+      "p95_ms": 710.2,
+      "violations": {}
+    },
+    "baseline": {
+      "attempted": 4,
+      "passed": 4,
+      "failed": 0,
+      "blocked": 0,
+      "unexercised": 0,
+      "success_pct": 100.0,
+      "distinct_prompts": 3,
+      "orders": 4,
+      "refusals": 0,
+      "clarifications": 0,
+      "avg_steps_to_preview": 1,
+      "avg_tools": 6.5,
+      "model_calls": 0,
+      "tokens": 0,
+      "cost_usd": 0,
+      "mean_ms": 318.8,
+      "p95_ms": 353.4,
       "violations": {}
     }
   }
