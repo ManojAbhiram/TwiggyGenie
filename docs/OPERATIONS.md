@@ -23,6 +23,10 @@ On Windows, `.\scripts\start.ps1` migrates, seeds and starts the app on `http://
 
 ## Incident response
 
+### Sign-in and email
+
+See [account access and email](ACCOUNT_ACCESS.md) for the migration impact, Google callback, SMTP relay and verification steps. Check `/api/auth/options` first. A true flag indicates configuration only. For expired credentials, sign in again. If a customer reports unwanted access, use **Sign out all devices** or password recovery. Keep OAuth callback queries, email links and SMTP replies out of support tickets.
+
 ### Missing order response
 
 Avoid resubmitting. Use **Refresh status**, **Orders** or the [authenticated recovery endpoints](../backend/app/api/commerce.py) under the original account.

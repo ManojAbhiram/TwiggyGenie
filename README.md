@@ -12,6 +12,7 @@ Twiggy Genie is a simulated food-ordering service for six Indian cities. Custome
 
 | Capability | Local implementation | Evidence |
 | --- | --- | --- |
+| Account access | Password and Google sign-in, email verification and recovery, ten-minute inactivity timeout and order notifications | [Account setup](docs/ACCOUNT_ACCESS.md) |
 | Catalogue and storefront | 120 restaurants, 2,118 unique dishes, all 3,000 original dish IDs, search and menu filters | [Dataset and duplicate handling](data/README.md) |
 | Checkout and fulfilment | Single-restaurant bag, review, explicit consent, simulated tracking and cancellation | [Order lifecycle](ARCHITECTURE.md#consent-and-recovery) |
 | MCP integration | Eight tools through authenticated Streamable HTTP, linked and isolated accounts | [First call](docs/MCP.md#first-call) |
@@ -46,6 +47,19 @@ For a disposable reviewer account, run the command below from the root after ins
 ```
 
 On macOS or Linux, use `python scripts/verify.py --demo` in the activated environment. Open the URL printed by the command, choose **Sign in** and use `reviewer@example.test` with the **temporary password printed in that terminal**. The reviewer is a vegetarian in Bengaluru who excludes peanuts. Press Enter to stop the reviewer app and discard its data. Regular installations have no shared password.
+
+## Account access and email
+
+Signed-in customers receive a warning after nine idle minutes. **Stay signed in** extends the session. After ten idle minutes the browser clears private views and the server rejects the expired session. The saved bag and receipts are available after signing in again. **Your profile → Sign out all devices** also revokes linked assistant access and active group invitations.
+
+Password login works without additional services. Configure the optional integrations in the private root `.env` using [the template](.env.example) and [step-by-step setup guide](docs/ACCOUNT_ACCESS.md). Restart the app after changes. Check enabled options at [`/api/auth/options`](http://127.0.0.1:8077/api/auth/options).
+
+| Integration | Configuration and behavior |
+| --- | --- |
+| Google sign-in | Supply `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register `http://127.0.0.1:8077/api/auth/google/callback` for the default local origin. Existing password users choose **Connect Google** in their profile. |
+| SMTP | Set `SMTP_HOST`, `SMTP_FROM`, `SMTP_SECURITY` and `SMTP_PORT`, plus credentials when needed. Enables verification, **Forgot password?** and password change notices. Verified users can turn order confirmations, cancellation and delivery emails on or off in their profile. |
+
+Set `PUBLIC_URL` to the exact browser origin when it differs from the local default. The automated checks use a loopback inbox and simulated Google responses. Check live services separately with authorized accounts.
 
 ## Explore the ordering features
 
@@ -114,7 +128,7 @@ The expected total is ₹343. Add `--confirm` for an interactive simulated order
 
 ## Verification
 
-Use the activated Python environment at the repository root. The first command checks formatting, lint, TypeScript, the production build, Python and frontend tests, and evaluator preflight. Full mode adds six Chromium workflows, migrations, repeat seeding, the MCP SDK client, a catalogue load check and both evaluation routes.
+Use the activated Python environment at the repository root. The first command checks formatting, lint, TypeScript, the production build, Python and frontend tests, and evaluator preflight. Full mode adds seven Chromium workflows, migrations, repeat seeding, the MCP SDK client, a catalogue load check and both evaluation routes.
 
 ```sh
 python scripts/verify.py
@@ -148,4 +162,4 @@ Both routes scored 90% on the supplied rows, which contain 13 distinct prompt te
 
 ## Scope and credits
 
-Availability, diet and allergen checks use the supplied menu fields. Ingredient completeness and kitchen cross-contact cannot be verified. An address is a display label. Coordinates determine simulated travel. There is no email verification or password reset. See [architecture trade-offs](ARCHITECTURE.md#design-decisions), [AI assistance and review](docs/AI_USAGE.md), [UI sources](frontend/README.md#ui-sources), [food photo credits](frontend/PHOTOS.md) and the [standalone design preview](docs/preview/README.md).
+Availability, diet and allergen checks use the supplied menu fields. Ingredient completeness and kitchen cross-contact cannot be verified. An address is a display label. Coordinates determine simulated travel. See [architecture trade-offs](ARCHITECTURE.md#design-decisions), [AI assistance and review](docs/AI_USAGE.md), [UI sources](frontend/README.md#ui-sources), [food photo credits](frontend/PHOTOS.md) and the [standalone design preview](docs/preview/README.md).

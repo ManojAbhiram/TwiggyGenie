@@ -16,6 +16,10 @@ flowchart LR
     Rules[Commerce rules]
     Menu[Catalogue]
     API -->|chat| Agent
+    API -->|optional sign-in| Google[Google OpenID Connect]
+    API -->|account email| SMTP[SMTP relay]
+    Mail[Order email worker] --> SMTP
+    Mail --> Database
     API -->|direct cart actions| Ops
     Agent -->|loopback HTTP| MCP
     MCP --> Ops
@@ -78,13 +82,15 @@ sequenceDiagram
 
 ## Data and isolation
 
-[Migration 0001](backend/migrations/versions/0001.py) creates six application tables.
+[Migration 0001](backend/migrations/versions/0001.py) creates six application tables. [Migration 0003](backend/migrations/versions/0003_google_identity.py) adds the Google identity and sign-in flow records. [Migration 0004](backend/migrations/versions/0004_order_mail.py) adds pending order emails.
 
 | Table | Responsibility |
 |---|---|
 | `accounts` | Email, Argon2 password hash, optional expiry and JSON state. The state includes profile, preferences, encrypted provider credentials, chat context, recent messages, cart, decisions, usage, action status and order snapshots. |
 | `credentials` | Hashed random credentials, owner, opaque ID, kind, creation and expiry. Browser, linked, test, group and internal access are separate. |
 | `operations` | Owner-scoped request digest, payload fingerprint, time and durable outcome or pending status. |
+| `google_flows` | One-use state digest and expiry. The browser holds the matching encrypted flow cookie for five minutes. |
+| `order_mail` | Event ID, owner, order reference, status, next delivery time and attempt count. |
 | `allowances` | Atomic cumulative admission counters for hosted chat and hosted evaluation. |
 | `restaurants` | Stable ID, city and validated release row. |
 | `dishes` | One record per restaurant and full dish name. Alternate offers and equivalent source IDs are stored in the record. [Migration 0002](backend/migrations/versions/0002_unique_menu_dishes.py) adds a unique index and can restore the flat records. |
@@ -93,11 +99,25 @@ sequenceDiagram
 erDiagram
     ACCOUNTS ||--o{ CREDENTIALS : owns
     ACCOUNTS ||--o{ OPERATIONS : records
+    ACCOUNTS ||--o{ ORDER_MAIL : receives
     RESTAURANTS ||--o{ DISHES : offers
     ACCOUNTS {
         string id PK
         string email
+        string google_sub UK
         json state
+    }
+    GOOGLE_FLOWS {
+        string digest PK
+        float expires
+    }
+    ORDER_MAIL {
+        string id PK
+        string owner FK
+        string order_id
+        string event
+        float due
+        int attempts
     }
     CREDENTIALS {
         string digest PK
@@ -130,7 +150,15 @@ PostgreSQL locks one account row for each operation. The service reads a copy, c
 
 This layout simplifies concurrent decisions for a small catalogue. Each account's history increases its JSON size. A larger installation should separate order and message history into indexed rows and introduce distributed rate limits before adding workers. Search reads the fixed catalogue in memory, so restart after replacing seed data.
 
-Web sessions last seven days and use an HttpOnly, SameSite Lax cookie with Secure enabled in production. Authenticated browser mutations require a CSRF token. MCP resolves the bearer credential before dispatch and rechecks its validity inside the account transaction. Linked access expires in an hour. Evaluation access expires in 24 hours and cannot select a browser account. Internal agent credentials expire in 50 seconds and are removed after the turn. Chat credentials bind the current conversation and turn. A superseded turn cannot commit a late tool result.
+## Authentication and notification boundaries
+
+**Browser sessions.** The server rejects expired credentials on every authenticated request. A CSRF-checked write renews an active session for ten minutes, up to seven days from sign-in. The React client reports trusted gestures through `POST /api/auth/activity`, shows a warning in the last minute and shares deadlines between tabs. Cart polling, window focus and order streams cannot renew a session. Cookies are HttpOnly and SameSite Lax, with Secure enabled in production.
+
+**Account recovery.** The [account guide](docs/ACCOUNT_ACCESS.md) covers Google identity checks, password resets and email delivery. One-use reset and verification secrets are stored as digests. The browser removes the URL fragment and requires a deliberate submission. Resetting a password revokes credentials and pending approvals in the same transaction. A matching email alone never links a Google identity.
+
+**Email delivery.** Verification and recovery use background SMTP tasks. A verified subscriber’s order event is written in the transaction that commits the receipt or cancellation. The in-process worker leases each event, checks the current order and preferences, and contacts SMTP outside the transaction. A crash after SMTP acceptance but before acknowledgement can cause a duplicate. Order history remains authoritative.
+
+**MCP access.** MCP resolves the bearer credential before dispatch and rechecks its validity inside the account transaction. Linked access expires in an hour. Evaluation access expires in 24 hours and cannot select a browser account. Internal agent credentials expire in 50 seconds and are removed after the turn. Chat credentials bind the current conversation and turn. A superseded turn cannot commit a late tool result.
 
 ## Sharing one order
 

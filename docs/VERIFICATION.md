@@ -4,11 +4,11 @@ The release checks run against disposable accounts, generated encryption keys an
 
 ## Recorded run
 
-On 22 December 2026, the local PostgreSQL run for application fingerprint `4a096bea4a75` passed 390 Python tests, 16 frontend tests and six Chromium workflows. TypeScript, the production build, formatting and lint checks passed. The official Inspector verified the input and output schemas for all eight tools, successful calls, structured rejections and stale confirmation handling.
+On 22 December 2026, the local PostgreSQL run for application fingerprint `2e349572c909` passed 438 Python tests, 16 frontend tests and seven Chromium workflows. TypeScript, the production build, formatting and lint checks passed. The official Inspector verified the input and output schemas for all eight tools, successful calls, structured rejections and stale confirmation handling.
 
-Both evaluation routes passed 36 of 40 supplied cases. Four were unexercised, with no recorded failures or constraint violations. Genie Local averaged 1.71 steps to review and 440.5 ms per case. The baseline averaged one step and 243.1 ms. [Detailed results](../reports/local.md) include the full distribution of outcomes.
+Both evaluation routes passed 36 of 40 supplied cases. Four were unexercised, with no recorded failures or constraint violations. Genie Local averaged 1.71 steps to review and 502.2 ms per case. The baseline averaged one step and 278.5 ms. [Detailed results](../reports/local.md) include the full distribution of outcomes.
 
-The local catalogue read check returned 111 successful responses. Observed p95 latency was 5.1 ms for one read, 41.2 ms for ten concurrent reads and 497.5 ms for 100. These loopback observations cover a single read path and provide no production capacity guarantee.
+The local catalogue read check returned 111 successful responses. Observed p95 latency was 4.8 ms for one read, 31.8 ms for ten concurrent reads and 409.8 ms for 100. These loopback observations cover a single read path and provide no production capacity guarantee.
 
 ## Reproduce a run
 
@@ -18,7 +18,7 @@ Install the [development dependencies](../README.md#installation-from-source) an
 | --- | --- |
 | `python scripts/verify.py` | Ruff lint and format, Prettier, frontend tests, TypeScript, Vite production build, pytest and a network-free evaluation preflight |
 | `python scripts/verify.py --demo` | Temporary review app with a [generated test login](../README.md#test-login). Requires an existing frontend build. |
-| `python scripts/verify.py --full` | All ordinary checks, six Chromium workflows, migrations, two seed passes, SDK example, catalogue read bursts and both 40-case evaluation routes |
+| `python scripts/verify.py --full` | All ordinary checks, seven Chromium workflows, migrations, two seed passes, SDK example, catalogue read bursts and both 40-case evaluation routes |
 | `python scripts/verify.py --full --inspector` | The same run with independent tool discovery, checkout, rejection and cancellation through the [official Inspector](MCP.md#test-with-the-official-inspector) |
 
 Install Chromium with `python -m playwright install chromium` or set `CHROME_PATH`. Full mode uses SQLite by default. For the PostgreSQL run on Windows, install PostgreSQL 17 and Inspector, then run
@@ -33,6 +33,7 @@ The verifier initializes a temporary PostgreSQL cluster on loopback for the shar
 
 | Area | Acceptance criteria | Automated evidence |
 | --- | --- | --- |
+| Account access | Only active sessions renew. Password reset links are single-use. Google account linking requires an authenticated matching identity. Order notifications respect verification and preferences. | [Browser and SMTP](../frontend/tests/accounts.py), [session](../backend/tests/test_sessions.py), [Google](../backend/tests/test_google.py), [recovery](../backend/tests/test_recovery.py), [order mail](../backend/tests/test_notifications.py) |
 | M1 · Data and identity | Import is repeatable. Original offer IDs resolve. Profile, credentials and orders are scoped to the account. | [Dish records](../backend/tests/test_dish_records.py), [HTTP integration](../backend/tests/test_api.py) |
 | M2 · Commerce | Cart operations use current prices, enforce one venue and produce a recoverable receipt. Cancellation closes at preparation. | [Commerce](../backend/tests/test_commerce.py), [browser checkout](../frontend/tests/checkout.py) |
 | M3 · MCP | All eight tools are discoverable over authenticated HTTP. Linked clients see the same cart. Errors have structured results. | [SDK client](../examples/first_order.py), [Inspector](../backend/tests/inspector.py) |
