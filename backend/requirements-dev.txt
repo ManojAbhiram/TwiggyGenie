@@ -105,7 +105,9 @@ pydantic-core==2.50.5
 pygments==2.21.0
     # via pytest
 pyjwt==2.15.1
-    # via mcp
+    # via
+    #   mcp
+    #   twiggy-genie
 pytest==9.2.0
     # via pytest-asyncio
 pytest-asyncio==1.5.0

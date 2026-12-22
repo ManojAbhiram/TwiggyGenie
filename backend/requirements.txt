@@ -92,7 +92,9 @@ pydantic==2.14.4
 pydantic-core==2.50.5
     # via pydantic
 pyjwt==2.15.1
-    # via mcp
+    # via
+    #   mcp
+    #   twiggy-genie
 python-dotenv==1.2.4
     # via twiggy-genie
 python-multipart==0.0.37

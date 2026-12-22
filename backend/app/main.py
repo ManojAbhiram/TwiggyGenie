@@ -12,7 +12,7 @@ from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
-from . import auth, db, mail, recovery, seed
+from . import auth, db, google, mail, recovery, seed
 from .agent import settings
 from .api import chat, commerce, groups, recommendations
 from .errors import Problem
@@ -96,7 +96,7 @@ class Boundary:
                     [
                         (b"x-content-type-options", b"nosniff"),
                         (b"x-frame-options", b"DENY"),
-                        (b"referrer-policy", b"same-origin"),
+                        (b"referrer-policy", b"no-referrer"),
                     ]
                 )
                 if scope["path"].startswith("/api"):
@@ -107,13 +107,13 @@ class Boundary:
 
 
 app.add_middleware(Boundary)
-for mod in [auth, recovery, commerce, settings, chat, groups, recommendations]:
+for mod in [auth, recovery, google, commerce, settings, chat, groups, recommendations]:
     app.include_router(mod.router)
 
 
 @app.get("/api/auth/options", tags=["Account"])
 async def auth_options():
-    return {"mail": mail.enabled(), "google": False, "idle_seconds": auth.IDLE_SECONDS}
+    return {"mail": mail.enabled(), "google": google.enabled(), "idle_seconds": auth.IDLE_SECONDS}
 
 
 @app.get("/api/mcp/tools", tags=["Commerce"])

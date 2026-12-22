@@ -172,7 +172,7 @@ async def current_user(request: Request):
 User = Annotated[str, Depends(current_user)]
 
 
-def auth_info(uid, email, state, raw, session):
+def auth_info(uid, email, state, raw, session, methods):
     return dict(
         **state["profile"],
         id=uid,
@@ -181,7 +181,16 @@ def auth_info(uid, email, state, raw, session):
         csrf=csrf(raw),
         session=session,
         email_verified=bool(state.get("email_verified")),
+        google_linked=methods.google_linked,
+        has_password=methods.has_password,
         order_emails=bool(state.get("email_verified") and state.get("order_emails", True)),
+    )
+
+
+def login_methods():
+    return (
+        db.users.c.google_sub.is_not(None).label("google_linked"),
+        db.users.c.password_hash.is_not(None).label("has_password"),
     )
 
 
@@ -190,7 +199,8 @@ async def login_cookie(conn, res, uid, email, state):
     res.set_cookie(
         cookie, raw, max_age=MAX_WEB_AGE, httponly=True, samesite="lax", secure=db.PRODUCTION, path="/"
     )
-    return auth_info(uid, email, state, raw, session_info(row))
+    methods = (await conn.execute(select(*login_methods()).where(db.users.c.id == uid))).one()
+    return auth_info(uid, email, state, raw, session_info(row), methods)
 
 
 @router.post("/auth/activity")
@@ -315,9 +325,11 @@ async def notifications(uid: User, request: Request, body: NotificationPreferenc
 async def profile(uid: User, request: Request):
     async with db.engine.connect() as conn:
         row = (
-            await conn.execute(select(db.users.c.email, db.users.c.state).where(db.users.c.id == uid))
+            await conn.execute(
+                select(db.users.c.email, db.users.c.state, *login_methods()).where(db.users.c.id == uid)
+            )
         ).first()
-    return auth_info(uid, row.email, row.state, request.cookies[cookie], request.state.session)
+    return auth_info(uid, row.email, row.state, request.cookies[cookie], request.state.session, row)
 
 
 @router.patch("/profile")
