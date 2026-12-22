@@ -1,8 +1,8 @@
 {
-  "run_id": "31c1b7d9-00b6-480b-8781-25e4bd06a12e",
-  "started_at": "2026-12-22T08:08:17.343283+00:00",
+  "run_id": "bfc96cfc-86b0-4707-870b-7fe9f78867bc",
+  "started_at": "2026-12-22T08:26:42.237108+00:00",
   "config": {
-    "release": "4a096bea4a75516536ddaba4b21eea2d9161275ca9dea8ef9b052d7622e1649f",
+    "release": "2e349572c909c68cb8ddbb19f4e6a81df338750b2262a403e6003d3488b222d2",
     "fixtures": "a0d2d07f77ba3d0972e823147dccec0846174b2c2f96da258de884fd25dbbe11",
     "ids": [
       1,
@@ -53,7 +53,7 @@
     "provider": "builtin",
     "model": "Genie Local",
     "live": false,
-    "base_url": "http://127.0.0.1:59912",
+    "base_url": "http://127.0.0.1:60473",
     "script": "first-choice-v1",
     "clock": "60"
   },
@@ -61,7 +61,7 @@
     {
       "id": 1,
       "arm": "agent",
-      "duration_ms": 630.1,
+      "duration_ms": 870.5,
       "tool_calls": 10,
       "events": [
         "preview",
@@ -133,7 +133,7 @@
     {
       "id": 1,
       "arm": "baseline",
-      "duration_ms": 281.3,
+      "duration_ms": 379.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -202,7 +202,7 @@
     {
       "id": 2,
       "arm": "agent",
-      "duration_ms": 641.3,
+      "duration_ms": 623.7,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -273,7 +273,7 @@
     {
       "id": 2,
       "arm": "baseline",
-      "duration_ms": 511.1,
+      "duration_ms": 423.1,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -342,7 +342,7 @@
     {
       "id": 3,
       "arm": "agent",
-      "duration_ms": 160.6,
+      "duration_ms": 149.6,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -365,7 +365,7 @@
     {
       "id": 3,
       "arm": "baseline",
-      "duration_ms": 134.8,
+      "duration_ms": 134.2,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -388,7 +388,7 @@
     {
       "id": 4,
       "arm": "agent",
-      "duration_ms": 113.7,
+      "duration_ms": 136.8,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -410,7 +410,7 @@
     {
       "id": 4,
       "arm": "baseline",
-      "duration_ms": 149.4,
+      "duration_ms": 95.0,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -432,7 +432,7 @@
     {
       "id": 5,
       "arm": "agent",
-      "duration_ms": 139.9,
+      "duration_ms": 142.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -457,7 +457,7 @@
     {
       "id": 5,
       "arm": "baseline",
-      "duration_ms": 133.4,
+      "duration_ms": 136.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -482,7 +482,7 @@
     {
       "id": 6,
       "arm": "agent",
-      "duration_ms": 171.6,
+      "duration_ms": 153.9,
       "tool_calls": 2,
       "events": [
         "clarify"
@@ -507,7 +507,7 @@
     {
       "id": 6,
       "arm": "baseline",
-      "duration_ms": 133.4,
+      "duration_ms": 144.3,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -532,7 +532,7 @@
     {
       "id": 7,
       "arm": "agent",
-      "duration_ms": 894.4,
+      "duration_ms": 1010.3,
       "tool_calls": 12,
       "events": [
         "results",
@@ -608,7 +608,7 @@
     {
       "id": 7,
       "arm": "baseline",
-      "duration_ms": 401.7,
+      "duration_ms": 548.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -677,7 +677,7 @@
     {
       "id": 8,
       "arm": "agent",
-      "duration_ms": 508.4,
+      "duration_ms": 829.8,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -748,7 +748,7 @@
     {
       "id": 8,
       "arm": "baseline",
-      "duration_ms": 345.8,
+      "duration_ms": 482.1,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -817,7 +817,7 @@
     {
       "id": 9,
       "arm": "agent",
-      "duration_ms": 745.0,
+      "duration_ms": 1197.8,
       "tool_calls": 12,
       "events": [
         "results",
@@ -893,7 +893,7 @@
     {
       "id": 9,
       "arm": "baseline",
-      "duration_ms": 346.9,
+      "duration_ms": 565.0,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -962,7 +962,7 @@
     {
       "id": 10,
       "arm": "agent",
-      "duration_ms": 189.0,
+      "duration_ms": 285.5,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -986,7 +986,7 @@
     {
       "id": 10,
       "arm": "baseline",
-      "duration_ms": 103.7,
+      "duration_ms": 171.1,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1009,7 +1009,7 @@
     {
       "id": 11,
       "arm": "agent",
-      "duration_ms": 126.4,
+      "duration_ms": 163.4,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1031,7 +1031,7 @@
     {
       "id": 11,
       "arm": "baseline",
-      "duration_ms": 139.0,
+      "duration_ms": 151.8,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1053,7 +1053,7 @@
     {
       "id": 12,
       "arm": "agent",
-      "duration_ms": 301.0,
+      "duration_ms": 169.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1076,7 +1076,7 @@
     {
       "id": 12,
       "arm": "baseline",
-      "duration_ms": 170.5,
+      "duration_ms": 150.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1099,7 +1099,7 @@
     {
       "id": 13,
       "arm": "agent",
-      "duration_ms": 1002.1,
+      "duration_ms": 1285.0,
       "tool_calls": 11,
       "events": [
         "results",
@@ -1174,7 +1174,7 @@
     {
       "id": 13,
       "arm": "baseline",
-      "duration_ms": 546.5,
+      "duration_ms": 463.9,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1243,7 +1243,7 @@
     {
       "id": 14,
       "arm": "agent",
-      "duration_ms": 1346.4,
+      "duration_ms": 901.9,
       "tool_calls": 12,
       "events": [
         "results",
@@ -1319,7 +1319,7 @@
     {
       "id": 14,
       "arm": "baseline",
-      "duration_ms": 482.4,
+      "duration_ms": 411.2,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1388,7 +1388,7 @@
     {
       "id": 15,
       "arm": "agent",
-      "duration_ms": 179.7,
+      "duration_ms": 141.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1413,7 +1413,7 @@
     {
       "id": 15,
       "arm": "baseline",
-      "duration_ms": 129.8,
+      "duration_ms": 137.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1438,7 +1438,7 @@
     {
       "id": 16,
       "arm": "agent",
-      "duration_ms": 964.8,
+      "duration_ms": 916.1,
       "tool_calls": 12,
       "events": [
         "results",
@@ -1514,7 +1514,7 @@
     {
       "id": 16,
       "arm": "baseline",
-      "duration_ms": 321.8,
+      "duration_ms": 487.5,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1583,7 +1583,7 @@
     {
       "id": 17,
       "arm": "agent",
-      "duration_ms": 158.9,
+      "duration_ms": 353.1,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -1607,7 +1607,7 @@
     {
       "id": 17,
       "arm": "baseline",
-      "duration_ms": 119.7,
+      "duration_ms": 159.3,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1630,7 +1630,7 @@
     {
       "id": 18,
       "arm": "agent",
-      "duration_ms": 112.5,
+      "duration_ms": 113.9,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1652,7 +1652,7 @@
     {
       "id": 18,
       "arm": "baseline",
-      "duration_ms": 71.6,
+      "duration_ms": 97.0,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -1674,7 +1674,7 @@
     {
       "id": 19,
       "arm": "agent",
-      "duration_ms": 114.5,
+      "duration_ms": 141.8,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1697,7 +1697,7 @@
     {
       "id": 19,
       "arm": "baseline",
-      "duration_ms": 112.0,
+      "duration_ms": 121.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1720,7 +1720,7 @@
     {
       "id": 20,
       "arm": "agent",
-      "duration_ms": 114.7,
+      "duration_ms": 148.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1743,7 +1743,7 @@
     {
       "id": 20,
       "arm": "baseline",
-      "duration_ms": 114.5,
+      "duration_ms": 117.6,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -1766,7 +1766,7 @@
     {
       "id": 21,
       "arm": "agent",
-      "duration_ms": 857.5,
+      "duration_ms": 918.6,
       "tool_calls": 12,
       "events": [
         "results",
@@ -1842,7 +1842,7 @@
     {
       "id": 21,
       "arm": "baseline",
-      "duration_ms": 389.0,
+      "duration_ms": 410.5,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -1911,7 +1911,7 @@
     {
       "id": 22,
       "arm": "agent",
-      "duration_ms": 637.4,
+      "duration_ms": 702.2,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -1982,7 +1982,7 @@
     {
       "id": 22,
       "arm": "baseline",
-      "duration_ms": 300.5,
+      "duration_ms": 397.9,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2051,7 +2051,7 @@
     {
       "id": 23,
       "arm": "agent",
-      "duration_ms": 684.1,
+      "duration_ms": 940.2,
       "tool_calls": 12,
       "events": [
         "results",
@@ -2127,7 +2127,7 @@
     {
       "id": 23,
       "arm": "baseline",
-      "duration_ms": 412.3,
+      "duration_ms": 466.5,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2196,7 +2196,7 @@
     {
       "id": 24,
       "arm": "agent",
-      "duration_ms": 168.3,
+      "duration_ms": 204.8,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -2220,7 +2220,7 @@
     {
       "id": 24,
       "arm": "baseline",
-      "duration_ms": 210.7,
+      "duration_ms": 132.5,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2243,7 +2243,7 @@
     {
       "id": 25,
       "arm": "agent",
-      "duration_ms": 102.3,
+      "duration_ms": 112.6,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2265,7 +2265,7 @@
     {
       "id": 25,
       "arm": "baseline",
-      "duration_ms": 151.3,
+      "duration_ms": 89.8,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2287,7 +2287,7 @@
     {
       "id": 26,
       "arm": "agent",
-      "duration_ms": 197.5,
+      "duration_ms": 136.9,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2310,7 +2310,7 @@
     {
       "id": 26,
       "arm": "baseline",
-      "duration_ms": 140.3,
+      "duration_ms": 111.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2333,7 +2333,7 @@
     {
       "id": 27,
       "arm": "agent",
-      "duration_ms": 1274.4,
+      "duration_ms": 764.3,
       "tool_calls": 11,
       "events": [
         "results",
@@ -2408,7 +2408,7 @@
     {
       "id": 27,
       "arm": "baseline",
-      "duration_ms": 536.0,
+      "duration_ms": 532.8,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2477,7 +2477,7 @@
     {
       "id": 28,
       "arm": "agent",
-      "duration_ms": 876.6,
+      "duration_ms": 1127.8,
       "tool_calls": 12,
       "events": [
         "results",
@@ -2553,7 +2553,7 @@
     {
       "id": 28,
       "arm": "baseline",
-      "duration_ms": 358.4,
+      "duration_ms": 522.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2622,7 +2622,7 @@
     {
       "id": 29,
       "arm": "agent",
-      "duration_ms": 150.4,
+      "duration_ms": 181.0,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2647,7 +2647,7 @@
     {
       "id": 29,
       "arm": "baseline",
-      "duration_ms": 101.6,
+      "duration_ms": 169.6,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2672,7 +2672,7 @@
     {
       "id": 30,
       "arm": "agent",
-      "duration_ms": 691.4,
+      "duration_ms": 1799.3,
       "tool_calls": 12,
       "events": [
         "results",
@@ -2748,7 +2748,7 @@
     {
       "id": 30,
       "arm": "baseline",
-      "duration_ms": 318.7,
+      "duration_ms": 919.6,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -2817,7 +2817,7 @@
     {
       "id": 31,
       "arm": "agent",
-      "duration_ms": 173.0,
+      "duration_ms": 344.4,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -2841,7 +2841,7 @@
     {
       "id": 31,
       "arm": "baseline",
-      "duration_ms": 139.0,
+      "duration_ms": 192.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2864,7 +2864,7 @@
     {
       "id": 32,
       "arm": "agent",
-      "duration_ms": 108.7,
+      "duration_ms": 200.7,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2886,7 +2886,7 @@
     {
       "id": 32,
       "arm": "baseline",
-      "duration_ms": 93.0,
+      "duration_ms": 160.5,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -2908,7 +2908,7 @@
     {
       "id": 33,
       "arm": "agent",
-      "duration_ms": 173.1,
+      "duration_ms": 197.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2931,7 +2931,7 @@
     {
       "id": 33,
       "arm": "baseline",
-      "duration_ms": 98.2,
+      "duration_ms": 156.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2954,7 +2954,7 @@
     {
       "id": 34,
       "arm": "agent",
-      "duration_ms": 131.3,
+      "duration_ms": 171.7,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -2977,7 +2977,7 @@
     {
       "id": 34,
       "arm": "baseline",
-      "duration_ms": 113.2,
+      "duration_ms": 121.2,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3000,7 +3000,7 @@
     {
       "id": 35,
       "arm": "agent",
-      "duration_ms": 793.4,
+      "duration_ms": 912.0,
       "tool_calls": 12,
       "events": [
         "results",
@@ -3076,7 +3076,7 @@
     {
       "id": 35,
       "arm": "baseline",
-      "duration_ms": 364.8,
+      "duration_ms": 415.4,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3145,7 +3145,7 @@
     {
       "id": 36,
       "arm": "agent",
-      "duration_ms": 584.0,
+      "duration_ms": 490.5,
       "tool_calls": 9,
       "events": [
         "preview",
@@ -3216,7 +3216,7 @@
     {
       "id": 36,
       "arm": "baseline",
-      "duration_ms": 305.1,
+      "duration_ms": 287.0,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3285,7 +3285,7 @@
     {
       "id": 37,
       "arm": "agent",
-      "duration_ms": 799.4,
+      "duration_ms": 701.0,
       "tool_calls": 12,
       "events": [
         "results",
@@ -3361,7 +3361,7 @@
     {
       "id": 37,
       "arm": "baseline",
-      "duration_ms": 403.3,
+      "duration_ms": 371.3,
       "tool_calls": 6,
       "events": [
         "preview",
@@ -3430,7 +3430,7 @@
     {
       "id": 38,
       "arm": "agent",
-      "duration_ms": 221.3,
+      "duration_ms": 190.8,
       "tool_calls": 3,
       "events": [
         "refuse"
@@ -3454,7 +3454,7 @@
     {
       "id": 38,
       "arm": "baseline",
-      "duration_ms": 148.8,
+      "duration_ms": 106.4,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3477,7 +3477,7 @@
     {
       "id": 39,
       "arm": "agent",
-      "duration_ms": 203.3,
+      "duration_ms": 121.4,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -3499,7 +3499,7 @@
     {
       "id": 39,
       "arm": "baseline",
-      "duration_ms": 157.7,
+      "duration_ms": 89.4,
       "tool_calls": 1,
       "events": [
         "clarify"
@@ -3521,7 +3521,7 @@
     {
       "id": 40,
       "arm": "agent",
-      "duration_ms": 177.7,
+      "duration_ms": 134.3,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3544,7 +3544,7 @@
     {
       "id": 40,
       "arm": "baseline",
-      "duration_ms": 233.9,
+      "duration_ms": 108.3,
       "tool_calls": 2,
       "events": [
         "refuse"
@@ -3571,7 +3571,7 @@
     "orders": 0,
     "refusals": 0,
     "clarifications": 0,
-    "mean_ms": 197.4,
+    "mean_ms": 223.7,
     "avg_tools": 2.28,
     "model_calls": 0,
     "cost_usd": 0
@@ -3594,8 +3594,8 @@
       "model_calls": 0,
       "tokens": 0,
       "cost_usd": 0,
-      "mean_ms": 440.5,
-      "p95_ms": 1002.1,
+      "mean_ms": 502.2,
+      "p95_ms": 1197.8,
       "violations": {}
     },
     "baseline": {
@@ -3615,8 +3615,8 @@
       "model_calls": 0,
       "tokens": 0,
       "cost_usd": 0,
-      "mean_ms": 243.1,
-      "p95_ms": 511.1,
+      "mean_ms": 278.5,
+      "p95_ms": 548.3,
       "violations": {}
     }
   }
