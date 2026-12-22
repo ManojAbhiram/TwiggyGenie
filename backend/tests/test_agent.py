@@ -532,3 +532,235 @@ async def test_progress_and_verified_text_precede_checkout(account):
     assert first_progress < tool("ToolStarted", "view_cart")
     assert tool("ToolFinished", "add_to_cart") < first_text < tool("ToolStarted", "preview_order")
     assert "Mysore Masala Dosa" in reply(events) and "₹343?" in reply(events)
+
+
+async def test_late_allergy_retires_checkout_across_clients(account):
+    state, ask = account()
+    await ask("order D0003")
+    before = state["preview"]
+    events = await ask("I am allergic to gluten")
+    assert not state.get("preview") and "gluten" in state["constraints"]["exclude_allergens"]
+    assert any(e["type"] == "CartUpdated" and e["cart"]["warnings"] for e in events)
+    assert (await ask("review my cart"))[-1]["outcome"] == "refuse"
+    with pytest.raises(Problem) as exc:
+        commerce.execute(state, "place_order", {"confirmation_id": before["confirmation_id"]})
+    assert exc.value.code == "STALE_PREVIEW"
+    await ask("yes", decision_id=before["decision_id"])
+    assert not state.get("orders")
+    await ask("remove D0003")
+    assert not state["lines"]
+    assert (await ask("order D0003"))[-1]["outcome"] == "refuse"
+    assert (await ask("order D0001"))[-1]["outcome"] == "preview"
+
+
+@pytest.mark.parametrize("detour", ["view my cart", "track my order"])
+async def test_browsing_retains_selected_limits_through_detours(account, detour):
+    state, ask = account()
+    await ask("show me D2114 under 300 without dairy")
+    await ask(detour)
+    result = await ask("add two D2114")
+    assert result[-1]["outcome"] in {"refuse", "clarify"}
+    assert not state.get("lines") and not state.get("preview")
+    await ask("add D2114")
+    assert state["preview"]["total"] == 272
+    assert state["constraints"]["max_total"] == 300 and not state["constraints"]["inclusive"]
+    assert "dairy" in state["constraints"]["exclude_allergens"]
+
+
+async def test_unverified_personal_allergy_stops_existing_approval(account):
+    state, ask = account()
+    await ask("order D0001")
+    old = state["preview"]["decision_id"]
+    await ask("I'm allergic to sesame")
+    assert not state.get("preview") and state["constraints"]["unverified_exclusion"]
+    await ask("yes", decision_id=old)
+    assert not state.get("orders")
+    assert (await ask("review my cart"))[-1]["outcome"] == "refuse"
+
+
+@pytest.mark.parametrize("choice", ["D0001", "the dosa", "first one"])
+async def test_clarified_cart_edit_runs_once(account, choice):
+    state, ask = account()
+    await ask("order D0001")
+    await ask("add D0005")
+    question = await ask("make it two")
+    assert question[-1]["outcome"] == "clarify" and reply(question).count("?") == 1
+    await ask("view my cart")
+    assert (await ask(choice))[-1]["outcome"] == "preview"
+    assert state["lines"] == {"D0001": 2, "D0005": 1}
+    assert not state.get("orders")
+    await ask("D0005")
+    assert state["lines"]["D0005"] == 1
+
+
+async def test_stale_pending_edit_is_never_applied(account):
+    state, ask = account()
+    await ask("order D0001 and D0005")
+    await ask("make it two")
+    commerce.execute(state, "add_to_cart", {"dish_id": "D0006"})
+    await ask("D0001")
+    assert state["lines"] == {"D0001": 1, "D0005": 1, "D0006": 1}
+    assert not state.get("preview")
+
+
+@pytest.mark.parametrize(
+    "prompt,expected",
+    [
+        ("order D0001 and D0005", {"D0001": 1, "D0005": 1}),
+        ("add two D0001 and three D0005", {"D0001": 2, "D0005": 3}),
+        ("order Mysore Masala Dosa and Idli Sambar from R001", {"D0001": 1, "D0005": 1}),
+    ],
+)
+async def test_one_atomic_edit_and_one_review_for_a_basket(account, prompt, expected):
+    state, ask = account()
+    events = await ask(prompt)
+    assert events[-1]["outcome"] == "preview", reply(events)
+    assert state["lines"] == expected and not state.get("orders")
+    assert sum(e["type"] == "PreviewReady" for e in events) == 1
+    assert sum(e["type"] == "ToolStarted" and e["name"] == "add_to_cart" for e in events) == 1
+    assert state["preview"]["total"] == 343 * expected["D0001"] + 286 * expected["D0005"]
+
+
+@pytest.mark.parametrize("other", ["D0002", "D0010", "D2114", "D9876", "sushi"])
+async def test_one_invalid_choice_rejects_whole_basket(account, other):
+    state, ask = account()
+    events = await ask("order D0001 and " + other)
+    assert events[-1]["outcome"] in {"clarify", "refuse"}
+    assert not state.get("lines") and not state.get("preview")
+
+
+async def test_confirm_button_cannot_override_conflicting_message(account):
+    state, ask = account()
+    await ask("order D0003")
+    decision = state["preview"]["decision_id"]
+    events = await ask("yes but I am allergic to gluten", action="approve", decision_id=decision)
+    assert events[-1]["outcome"] != "placed"
+    assert not state.get("orders") and not state.get("preview")
+
+
+async def test_search_and_context_do_not_approve_an_earlier_preview(account):
+    state, ask = account()
+    await ask("order D0001")
+    old = state["preview"]["decision_id"]
+    await ask("show me idli")
+    await ask("view cart")
+    await ask("yes", decision_id=old)
+    await ask("yes", decision_id=old)
+    assert not state.get("orders")
+
+
+async def test_matching_named_batch_waits_for_restaurant_and_keeps_cap(account):
+    state, ask = account()
+    result = await ask("order dosa and idli under 900")
+    assert result[-1]["outcome"] == "clarify" and reply(result).count("?") == 1
+    assert not state.get("lines")
+    choices = state["agent"]["basket"]["restaurants"]
+    assert len(choices) > 1
+    await ask("view cart")
+    result = await ask(choices[0])
+    assert result[-1]["outcome"] == "preview", reply(result)
+    assert len(state["lines"]) == 2 and state["preview"]["restaurant"]["id"] == choices[0]
+    assert state["constraints"]["max_total"] == 900 and not state["constraints"]["inclusive"]
+    assert state["preview"]["total"] < 900
+
+
+async def test_pronoun_requires_unique_suggestion(account):
+    state, ask = account()
+    await ask("show me dosa under 300")
+    assert (await ask("add that one"))[-1]["outcome"] == "clarify"
+    assert not state.get("lines")
+    await ask("show me D2114 under 300 without dairy")
+    assert (await ask("add it"))[-1]["outcome"] == "preview"
+    assert state["constraints"]["max_total"] == 300 and state["lines"] == {"D2114": 1}
+
+
+async def test_batch_budget_approval_and_high_value_approval_are_distinct(account):
+    state, ask = account()
+    await ask("my budget is 900")
+    await ask("order five D0001 and one D0005")
+    assert not state["lines"] and not state.get("preview")
+    assert state["proposal"]["amount"] == 2001
+    await ask("yes", decision_id=state["proposal"]["decision_id"])
+    assert not state.get("orders")
+    commerce.execute(
+        state,
+        "add_to_cart",
+        {
+            "operation": "approve_budget",
+            "amount": 2001,
+            "expected_revision": state["revision"],
+            "decision_id": state["proposal"]["decision_id"],
+        },
+    )
+    await ask("order five D0001 and one D0005")
+    first = state["preview"]["decision_id"]
+    assert (await ask("yes", decision_id=first))[-1]["outcome"] == "challenge"
+    assert not state.get("orders")
+    await ask("I'm allergic to sesame")
+    assert not state.get("preview") and state["constraints"]["unverified_exclusion"]
+    assert not state.get("orders")
+
+
+async def test_late_diet_change_and_budget_survive_a_fresh_conversation(account):
+    state, ask = account({"city": "Bengaluru", "diet": "nonveg", "allergens": []})
+    await ask("order D0002")
+    await ask("I am vegetarian now")
+    assert state["constraints"]["diet"] == "veg" and not state.get("preview")
+    await ask("my budget is 300")
+    state["agent"] = {}
+    assert (await ask("review my cart"))[-1]["outcome"] == "refuse"
+    await ask("remove D0002")
+    await ask("order D0001")
+    assert not state.get("preview") and not state["lines"]
+    assert (await ask("order D0005"))[-1]["outcome"] == "preview"
+
+
+@pytest.mark.parametrize(
+    "disclosure",
+    [
+        "Avoid peanuts in my food",
+        "No peanuts in any dish please",
+        "I need food without peanuts",
+        "Avoid peanuts for my dinner",
+        "No peanuts in anything",
+        "No peanuts in this dish",
+        "Please keep all food peanut-free",
+        "No peanuts in my first dish",
+        "Do not give me anything with peanuts",
+        "Cancel it, I have a peanut allergy",
+        "I'm allergic to peanuts, can you track my order",
+        "I am allergic to peanuts, under 1 min",
+        "I am allergic to peanuts, within 48 hours",
+    ],
+)
+async def test_priority_exclusion_survives_mixed_requests(account, disclosure):
+    state, ask = account({"city": "Bengaluru", "diet": "nonveg", "allergens": []})
+    await ask("order D0010")
+    old = state["preview"]["decision_id"]
+    await ask(disclosure)
+    assert "peanut" in state["constraints"]["exclude_allergens"]
+    assert not state.get("preview")
+    await ask("Yes", action="approve", decision_id=old)
+    assert not state.get("orders")
+    assert (await ask("review my cart"))[-1]["outcome"] == "refuse"
+
+
+async def test_adding_a_second_restriction_preserves_first_search(account):
+    state, ask = account()
+    await ask("show me D2114 under 300")
+    await ask("review my cart")
+    await ask("No dairy")
+    await ask("add two D2114")
+    assert not state.get("preview") and not state.get("lines")
+    await ask("add it")
+    assert state["preview"]["total"] == 272 and "dairy" in state["constraints"]["exclude_allergens"]
+
+
+async def test_resolve_pending_swap_and_remove_by_position(account):
+    state, ask = account()
+    await ask("order D0458 and D0452")
+    assert (await ask("swap it for D0451"))[-1]["outcome"] == "clarify"
+    await ask("D0458")
+    assert state["lines"] == {"D0451": 1, "D0452": 1}
+    await ask("remove the second one")
+    assert state["lines"] == {"D0451": 1}

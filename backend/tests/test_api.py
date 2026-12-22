@@ -349,3 +349,67 @@ def test_profile_and_configuration(origin):
             c.delete("/api/me/ai/connections/openai?revision=" + str(res.json()["revision"])).status_code
             == 200
         )
+
+
+def test_chat_cart_and_linked_mcp_share_safety_state(origin):
+    """Exercise all four audit failures against a real loopback server and user session."""
+    with httpx.Client(base_url=origin, trust_env=False, timeout=30) as c:
+        user, _ = signup(c)
+        cid = user["conversation_id"]
+        token = c.post("/api/me/mcp-tokens").raise_for_status().json()["token"]
+        headers = {"Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream"}
+
+        def turn(text, request_id=None):
+            body = {"conversation_id": cid, "turn_id": request_id or str(uuid4()), "text": text}
+            stream = c.post("/api/chat", json=body).raise_for_status()
+            events = [json.loads(line) for line in stream.text.splitlines()]
+            assert events[-1]["type"] == "Done", events[-1]
+            return events[-1]
+
+        def mcp(tool, **args):
+            response = (
+                c.post(
+                    "/mcp",
+                    headers=headers,
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "tools/call",
+                        "params": {"name": tool, "arguments": args},
+                    },
+                )
+                .raise_for_status()
+                .json()
+            )
+            return response["result"]["structuredContent"]
+
+        def cart():
+            return c.get("/api/cart").raise_for_status().json()
+
+        turn("show me D2114 under 300 without dairy")
+        turn("view my cart")
+        turn("add two D2114")
+        assert not cart()["preview"] and not cart()["lines"]
+        mcp("add_to_cart", operation="start_new_order", expected_revision=cart()["revision"])
+
+        turn("order D0003")
+        confirmation = cart()["preview"]["confirmation_id"]
+        turn("I am allergic to gluten")
+        assert not cart()["preview"] and cart()["warnings"]
+        assert mcp("place_order", confirmation_id=confirmation)["code"] == "STALE_PREVIEW"
+        assert mcp("preview_order")["code"] == "ALLERGEN_CONFLICT"
+        assert turn("review my cart")["outcome"] == "refuse"
+        turn("remove D0003")
+        assert mcp("add_to_cart", dish_id="D0003")["code"] == "ALLERGEN_CONFLICT"
+        assert c.get("/api/orders").json()["orders"] == []
+
+        rid = str(uuid4())
+        assert turn("order D0001 and D0005", rid)["outcome"] == "preview"
+        assert turn("order D0001 and D0005", rid)["replayed"]
+        assert cart()["total"] == 629 and len(cart()["lines"]) == 2
+        assert turn("make it two")["outcome"] == "clarify"
+        assert not cart()["preview"]
+        assert turn("D0001")["outcome"] == "preview"
+        review = mcp("view_cart")["preview"]
+        assert {d["dish_id"]: d["quantity"] for d in review["lines"]} == {"D0001": 2, "D0005": 1}
+        assert review["total"] == 972 and not c.get("/api/orders").json()["orders"]

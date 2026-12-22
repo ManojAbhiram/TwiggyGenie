@@ -11,6 +11,8 @@ from app.errors import Problem
 from app.mcp_server.client import tools_for
 from app.services.rules import patch_limits
 
+from .basket import plan_basket, request_items, restaurant_reply
+from .dialogue import pending_edit, restriction_text, resume_edit, selection_matches
 from .history import prior_dishes
 from .intent import Intent, interpret
 from .providers import Exchange
@@ -59,6 +61,10 @@ def _score(i: Intent, dish: dict, current: str | None):
 def _line(i: Intent, cart: dict) -> dict | None:
     lines = cart["lines"]
     source = i.source if i.action == "swap" else (i.dish_id or i.query)
+    if i.ordinal is not None and i.action in {"remove", "set"}:
+        if not 0 <= i.ordinal < len(lines):
+            return None
+        lines = [lines[i.ordinal]]
     if source:
         term = re.compile(rf"\b{re.escape(source.casefold())}(?!\w)")
         lines = [
@@ -84,7 +90,10 @@ def _summary(name: str, result: dict):
 class Turn:
     def __init__(self, state, meter, intent, action, decision_id, evaluation, emit):
         self.state, self.meter, self.i = state, meter, intent
-        self.action = action or intent.action
+        # A client button may supply an action without text. Conflicting text
+        # must never turn an edit, allergy disclosure or refusal into consent.
+        self.conflicting_action = bool(action and intent.text and action != intent.action)
+        self.action = intent.action if self.conflicting_action else action or intent.action
         self.explicit = bool(action)
         self.decision_id, self.evaluation, self.emit = decision_id, evaluation, emit
         self.call_count = 0
@@ -127,7 +136,10 @@ class Turn:
         return data
 
     async def preview(self, cart):
+        if cart["warnings"]:
+            return self.blocked(cart)
         if not cart["lines"]:
+            self.next_context = self.context
             return "clarify", self.say(
                 "Your cart is empty. What would you like to add?", "Cart khaali hai. Kya add karein?"
             )
@@ -165,6 +177,7 @@ class Turn:
     async def approve(self, cart):
         p = cart.get("preview")
         if not p or self.decision_id != p["decision_id"]:
+            self.next_context = self.context
             return (
                 "clarify",
                 self.say(
@@ -186,6 +199,7 @@ class Turn:
                 "Order place nahi hua. Items cart mein hain.",
             )
         if not self.explicit and self.context.get("awaiting_choice"):
+            self.next_context = self.context
             return (
                 "clarify",
                 self.say(
@@ -219,6 +233,8 @@ class Turn:
         i = self.i
         old = _line(i, cart) if self.action == "swap" else None
         if self.action == "swap" and not old:
+            if cart["lines"]:
+                self.next_context = pending_edit(i, cart["revision"])
             return "clarify", self.say(
                 "Which item in your cart should I swap? Include its dish ID.",
                 "Cart mein kaunsi dish badalni hai? Uski dish ID batayein.",
@@ -290,6 +306,8 @@ class Turn:
             if matches:
                 i.dish_id = matches[0]
         if i.dish_id in prior and self.action == "order":
+            # A failed selection must not discard its original exclusions or cap.
+            self.next_context = self.context
             if not i.explicit_quantity and not remembered:
                 i.quantity = self.context.get("quantity", 1)
             retained = self.context.get("constraints", {})
@@ -374,7 +392,7 @@ class Turn:
         if not candidates:
             return self.no_match(cart)
         choices = candidates[:5]
-        self.next_context = {
+        options = {
             "options": [d["id"] for d in choices],
             "names": {d["id"]: d["name"].casefold() for d in choices},
             "options_revision": cart["revision"],
@@ -392,6 +410,7 @@ class Turn:
         elif remembered:
             self.write(self.say("From your order history. ", "Pichhle order se mila. "))
         if self.action == "search":
+            self.next_context = options
             extra = ""
             if self.style != "concise":
                 extra = f" · {best['eta_minutes']} min · spice {best['spice_level']}/5"
@@ -512,11 +531,24 @@ class Turn:
                 "DIET_CONFLICT",
                 "ETA_EXCEEDED",
                 "SPICE_CONFLICT",
+                "MEAL_DIET_CONFLICT",
+                "MEAL_SPICE_CONFLICT",
+                "UNVERIFIED_EXCLUSION",
+                "RESTAURANT_CLOSED",
+                "DISH_NOT_FOUND",
+                "CITY_MISMATCH",
+                "QUANTITY_EXCEEDED",
+                "DISH_UNAVAILABLE",
             }:
                 raise
             actual = await self.tool("view_cart")
             self.send("CartUpdated", cart=actual)
             proposal = actual.get("proposal") or {}
+            if exc.code == "RESTAURANT_CONFLICT" and proposal.get("lines"):
+                return "clarify", self.say(
+                    "Your bag is unchanged. Do you want to switch restaurants? Review the replacement in your bag.",
+                    "Cart abhi wahi hai. Restaurant badalna hai? Cart mein nayi items review karein.",
+                )
             if exc.code == "BUDGET_EXCEEDED" and proposal.get("amount"):
                 return "clarify", self.say(
                     f"Your cart is still ₹{actual['total']}. The proposed change needs a ₹{proposal['amount']} limit. "
@@ -527,13 +559,95 @@ class Turn:
             return "refuse", self.say(
                 f"{exc.message} I kept the original items.", f"{exc.message} Cart ke items wahi hain."
             )
+        if updated["warnings"]:
+            return self.blocked(updated)
         self.send("CartUpdated", cart=updated)
-        if not updated["lines"] or updated["warnings"]:
+        if not updated["lines"]:
             return "cart", self.say(
-                "Your cart has been updated. Review it before ordering.",
-                "Cart update ho gaya. Order se pehle review karein.",
+                "Your bag is empty. Your meal limits still apply.",
+                "Cart khaali hai. Meal limits abhi bhi laagu hain.",
             )
         return await self.preview(updated)
+
+    def blocked(self, cart):
+        """Report actionable conflicts without exposing new approval credentials."""
+        self.send("CartUpdated", cart=cart)
+        blocked = ", ".join(line["dish_id"] for line in cart["lines"] if not line["available"])
+        details = " ".join(cart["warnings"])
+        if blocked:
+            details += self.say(f" Check {blocked}.", f" {blocked} check karein.")
+        return "refuse", self.say(f"Checkout paused. {details}", f"Checkout ruka hua hai. {details}")
+
+    async def restrict(self, cart):
+        i = self.i
+        patch = dict(i.constraints)
+        # An invalid delivery time must never discard a valid allergy disclosure.
+        if "max_eta" in patch and not 1 <= patch["max_eta"] <= 1440:
+            patch.pop("max_eta")
+        if not i.restriction_only:
+            # A spice preference for one dish is never a new hard limit on
+            # other lines. The item lookup and cart edit still check it.
+            patch.pop("min_spice", None)
+            patch.pop("max_spice", None)
+        if i.unverified_restriction:
+            patch["unverified_exclusion"] = True
+        if not patch:
+            return cart
+        updated = await self.tool(
+            "add_to_cart", operation="restrict", expected_revision=cart["revision"], constraints=patch
+        )
+        return updated
+
+    async def add_multiple(self, cart):
+        i = self.i
+        if any(
+            item.dish_id in self.context.get("options", [])
+            or item.query
+            and any(item.query in name for name in self.context.get("names", {}).values())
+            for item in i.items
+        ):
+            self.next_context = self.context
+            retained = self.context.get("constraints", {})
+            if retained:
+                i.constraints = patch_limits(
+                    {**self.state, "constraints": retained}, i.constraints, browsing=True
+                )
+                for item in i.items:
+                    item.constraints = i.constraints
+        self.progress(
+            "Checking all requested items together…", "Saari dishes ek saath check ho rahi hain…"
+        )
+        plan = await plan_basket(i, cart, self.tool)
+        if plan.restaurants:
+            self.next_context = {
+                "options_revision": cart["revision"],
+                "basket": {
+                    "restaurants": plan.restaurants,
+                    "items": request_items(i.items),
+                    "constraints": i.constraints,
+                },
+            }
+            choices = ", ".join(plan.restaurants)
+            return "clarify", self.say(
+                f"Which restaurant should supply the whole order? Reply with one ID from {choices}.",
+                f"Poora order kis restaurant se chahiye? Ek ID bhejein — {choices}.",
+            )
+        if not plan.items:
+            if plan.problem == "lookup_limit":
+                return "clarify", self.say(
+                    "Could you use menu IDs for orders with more than four named dishes?",
+                    "Chaar se zyada dishes ke liye menu IDs bhej sakte hain?",
+                )
+            if plan.problem == "quantity":
+                return "clarify", self.say(
+                    "How many of each dish? Choose between 1 and 100 portions.",
+                    "Har dish ki kitni plates chahiye? 1 se 100 tak chunein.",
+                )
+            return "refuse", self.say(
+                "No items added. I couldn't match the whole request at one restaurant within your limits. Which item should I change?",
+                "Koi item add nahi hui. Ek restaurant mein saari dishes aapki limits mein nahi mili. Kaunsi dish badlein?",
+            )
+        return await self.edit(cart, {"operation": "add_many", "items": plan.items})
 
     async def respond(self):
         i = self.i
@@ -543,9 +657,56 @@ class Turn:
         # Never resurrect a retired selection or its meal limits in a new cart.
         if self.context.get("options_revision", cart["revision"]) != cart["revision"]:
             self.context = {}
+        # Bind a pronoun only to a single offer in this cart revision. Never
+        # reinterpret a negation or a query about the offer as an order.
+        if self.context.get("options") and re.fullmatch(
+            r"(?:please )?(?:add|order|take|get me) (?:it|this|that|this one|that one)(?: please)?",
+            i.text,
+        ):
+            if len(self.context["options"]) != 1:
+                self.next_context = self.context
+                return "clarify", self.say(
+                    "Which suggestion should I add? Reply with its ID or position.",
+                    "Kaunsa option add karun? Uski ID ya number batayein.",
+                )
+            i.ordinal = 0
+            i.question = ""
+            self.action = i.action = "order"
+        resumed = resume_edit(self.context, i, cart) or restaurant_reply(self.context, i)
+        if resumed and not self.explicit:
+            self.i = i = resumed
+            self.action = i.action
+            self.hinglish |= i.hinglish
+        elif selection_matches(self.context, i) and not self.explicit:
+            self.action = i.action = "order"
+        if i.restriction_update or i.restriction_only or i.unverified_restriction:
+            cart = await self.restrict(cart)
+            if cart["warnings"] and self.action not in {"remove", "set", "swap"}:
+                return self.blocked(cart)
+            self.send("CartUpdated", cart=cart)
+            if self.context.get("options"):
+                # This specific revision change only tightened the existing
+                # meal. Preserve prior choices and verify them again on use.
+                self.context = {**self.context, "options_revision": cart["revision"]}
+            if i.restriction_only and not i.question:
+                self.next_context = self.context
+                limits = restriction_text(cart["constraints"])
+                return "cart", self.say(
+                    f"Current meal limits · {limits}. Review your bag before checkout.",
+                    f"Is meal ki limits · {limits}. Order se pehle cart review karein.",
+                )
+        if self.conflicting_action:
+            self.next_context = self.context
+            return "clarify", self.say(
+                "Your message and the selected action disagree. Would you like to review your bag again?",
+                "Message aur action alag hain. Cart dobara review karein?",
+            )
         if self.action in {"approve", "decline"}:
             return await self.approve(cart)
         if self.action == "cart":
+            self.next_context = self.context
+            if cart["warnings"]:
+                return self.blocked(cart)
             self.send("CartUpdated", cart=cart)
             count = sum(line["quantity"] for line in cart["lines"])
             return "cart", self.say(
@@ -555,6 +716,7 @@ class Turn:
         if self.action == "preview":
             return await self.preview(cart)
         if self.action == "track":
+            self.next_context = self.context
             history = list(self.state.get("orders", {}).values())
             if not history:
                 return (
@@ -583,7 +745,7 @@ class Turn:
         if self.action not in {"search", "order", "swap", "set", "remove"}:
             raise Problem("UNKNOWN_ACTION", "Choose a supported chat action.", 422)
         # Even an edit that leads to clarification must retire prior consent.
-        if self.action != "search" and (p := cart.get("preview")):
+        if (self.action != "search" or i.question) and (p := cart.get("preview")):
             cart = await self.tool(
                 "preview_order",
                 action="decline",
@@ -593,14 +755,19 @@ class Turn:
             )
             self.send("CartUpdated", cart=cart)
         if i.question:
+            self.next_context = self.context
             return "clarify", self.say(i.question, i.question_hi)
+        if i.items and self.action == "order":
+            return await self.add_multiple(cart)
         if self.action in {"set", "remove"}:
             line = _line(i, cart)
             if not line:
+                if cart["lines"]:
+                    self.next_context = pending_edit(i, cart["revision"])
                 return (
                     "clarify",
                     self.say(
-                        "Which dish do you mean? Tell me the name or ID of one item in the cart.",
+                        "Which dish do you mean? Reply with a dish name or ID from your bag.",
                         "Cart mein kaunsi dish badalni hai? Ek item ka naam ya ID batayein.",
                     ),
                 )
@@ -649,7 +816,8 @@ async def run_turn(
                         )
                     latest["agent"] = {
                         **turn.next_context,
-                        "awaiting_choice": outcome in {"results", "clarify", "refuse"},
+                        "awaiting_choice": bool(turn.next_context.get("awaiting_choice"))
+                        or outcome in {"results", "clarify", "refuse"},
                     }
                 turn.write(answer)
                 turn.send(
