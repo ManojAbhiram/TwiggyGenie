@@ -12,7 +12,7 @@ from app.mcp_server.client import tools_for
 from app.services.rules import patch_limits
 
 from .basket import plan_basket, request_items, restaurant_reply
-from .dialogue import pending_edit, restriction_text, resume_edit, selection_matches
+from .dialogue import conversation, pending_edit, restriction_text, resume_edit, selection_matches
 from .history import prior_dishes
 from .intent import Intent, interpret
 from .providers import Exchange
@@ -101,6 +101,7 @@ class Turn:
         self.context = state.get("agent", {})
         self.route = None
         self.next_context = {}
+        self.refining = False
         self.settings = state.get("ai", {})
         self.style = self.settings.get("style", "balanced")
         self.hinglish = self.settings.get("language") == "hinglish" or intent.hinglish
@@ -316,19 +317,32 @@ class Turn:
                     {**self.state, "constraints": retained}, i.constraints, browsing=True
                 )
 
-        self.route = resolve_route(self.state, self.evaluation)
+        if not self.refining:
+            self.route = resolve_route(self.state, self.evaluation)
         exchange = None
         candidates = []
         filters = i.filters()
-        if self.route.provider != "builtin":
+        refining = self.context["offers"] if self.refining else None
+        if refining and i.cheapest:
+            ceiling = refining[0]["price"] * i.quantity - 1
+            filters["max_price"] = min(filters.get("max_price", ceiling), ceiling)
+        if refining and i.speedy:
+            ceiling = refining[0]["eta_minutes"] - 1
+            filters["max_eta"] = min(filters.get("max_eta", ceiling), ceiling)
+        if self.route and self.route.provider != "builtin":
             self.progress("Checking your meal request…", "Aapki meal request check ho rahi hai…")
             exchange = Exchange(self.route)
             planned = await self.meter(exchange, exchange.propose(_request(i.text, self.profile)))
             # The model can suggest a query, never override explicit meal constraints.
             if not i.dish_id and not i.query and not i.restaurant and not old and not remembered:
-                if planned.query and planned.query.lower() in i.text:
+                if not i.meal and planned.query and planned.query.lower() in i.text:
                     filters["query"] = planned.query
-                if not i.cuisine and planned.cuisine and planned.cuisine.lower() in i.text:
+                if (
+                    not i.meal
+                    and not i.cuisine
+                    and planned.cuisine
+                    and planned.cuisine.lower() in i.text
+                ):
                     filters["cuisine"] = planned.cuisine
         if i.restaurant and not old and not remembered:
             filters["query"] = i.restaurant
@@ -380,7 +394,8 @@ class Turn:
             )
             selected = await self.meter(exchange, exchange.stream_turn(candidates))
             if selected != "NONE":
-                candidates.sort(key=lambda d: d["id"] != selected)
+                if not (i.cheapest or i.speedy):
+                    candidates.sort(key=lambda d: d["id"] != selected)
             elif candidates:
                 return (
                     "clarify",
@@ -390,10 +405,23 @@ class Turn:
                     ),
                 )
         if not candidates:
+            if refining and (i.cheapest or i.speedy):
+                metric = "cheaper" if i.cheapest else "faster"
+                return "clarify", self.say(
+                    f"I couldn't find anything {metric} than {refining[0]['name']} with those preferences. Want to try another dish?",
+                    "In preferences ke saath aur options nahi mile. Doosri dish dekhein?",
+                )
             return self.no_match(cart)
         choices = candidates[:5]
         options = {
             "options": [d["id"] for d in choices],
+            "offers": [
+                {k: d[k] for k in ("name", "price", "eta_minutes", "rating", "spice_level")}
+                for d in choices
+            ],
+            "query": i.query,
+            "cuisine": i.cuisine,
+            "restaurant": i.restaurant,
             "names": {d["id"]: d["name"].casefold() for d in choices},
             "options_revision": cart["revision"],
             "quantity": i.quantity,
@@ -413,7 +441,12 @@ class Turn:
             self.next_context = options
             extra = ""
             if self.style != "concise":
-                extra = f" · {best['eta_minutes']} min · spice {best['spice_level']}/5"
+                extra = self.say(
+                    f" and should arrive in about {best['eta_minutes']} minutes",
+                    f" · {best['eta_minutes']} min",
+                )
+                if i.constraints.get("max_spice") is not None or self.style == "detailed":
+                    extra += f" · spice {best['spice_level']}/5"
             if self.style == "detailed":
                 extra += " · " + (
                     "Listed allergens " + ", ".join(best["allergens"])
@@ -422,15 +455,15 @@ class Turn:
                 )
             self.write(
                 self.say(
-                    f"{best['name']} at {best['restaurant_name']} is ₹{best['price']}{extra}. ",
+                    f"I’d suggest {best['name']} from {best['restaurant_name']}. It costs ₹{best['price']}{extra}. ",
                     f"{best['restaurant_name']} mein {best['name']} ₹{best['price']} ka hai{extra}. ",
                 )
             )
             self.send("Results", dishes=choices, constraints=i.constraints or None, quantity=i.quantity)
             return "results", self.say(
-                "Which one should I add?"
+                "Want to compare the first two, or add one to your cart?"
                 if len(choices) > 1
-                else f"Want to review it? Say “add {best['id']}”.",
+                else "Want it in your cart? Just say “add it”.",
                 "Kaunsa add karun?"
                 if len(choices) > 1
                 else f"Cart mein chahiye? “{best['id']} add karo” likhein.",
@@ -657,6 +690,43 @@ class Turn:
         # Never resurrect a retired selection or its meal limits in a new cart.
         if self.context.get("options_revision", cart["revision"]) != cart["revision"]:
             self.context = {}
+        if not self.explicit and self.action == "search":
+            if answer := conversation(i.text, self.context, self.hinglish):
+                self.next_context = self.context
+                return "clarify", answer
+            offers = self.context.get("offers")
+            if offers and re.fullmatch(
+                r"(?:(?:show me|can you find) )?(?:(?:something|anything|a bit|any|what about) )?"
+                r"(?:cheaper|faster|cheaper options|faster options|under (?:₹|rs ?)?\d+(?: minutes?)?)(?: please)?",
+                i.text,
+            ):
+                self.refining = True
+                if not cart["lines"]:
+                    i.restriction_only = i.restriction_update = False
+                i.query = self.context.get("query", "")
+                i.cuisine = self.context.get("cuisine", "")
+                i.restaurant = self.context.get("restaurant", "")
+                i.quantity = self.context["quantity"]
+                if "cheaper" in i.text or "faster" in i.text:
+                    i.question = ""
+                    i.cheapest = "cheaper" in i.text
+                    i.speedy = not i.cheapest
+                i.constraints = patch_limits(
+                    {**self.state, "constraints": self.context["constraints"]},
+                    i.constraints,
+                    browsing=True,
+                )
+                self.next_context = self.context
+            elif i.text in {
+                "i'm hungry",
+                "i am hungry",
+                "surprise me",
+                "what should i eat",
+                "what do you recommend",
+                "suggest something",
+            }:
+                i.question = ""
+                i.meal = True
         # Bind a pronoun only to a single offer in this cart revision. Never
         # reinterpret a negation or a query about the offer as an order.
         if self.context.get("options") and re.fullmatch(

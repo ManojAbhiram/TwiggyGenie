@@ -764,3 +764,69 @@ async def test_resolve_pending_swap_and_remove_by_position(account):
     assert state["lines"] == {"D0451": 1, "D0452": 1}
     await ask("remove the second one")
     assert state["lines"] == {"D0451": 1}
+
+
+async def test_conversation_keeps_offers_without_cart_changes(account):
+    state, ask = account()
+    assert "mood" in reply(await ask("Hello!"))
+    assert (await ask("I'm hungry"))[-1]["outcome"] == "results"
+    await ask("Show me dosa under 500")
+    previous = state["agent"]["offers"]
+    assert len(previous) >= 2
+    assert "welcome" in reply(await ask("Thanks!"))
+    comparison = reply(await ask("compare them"))
+    assert all(d["name"] in comparison for d in previous[:2])
+    assert min(previous, key=lambda d: d["price"])["name"] in reply(await ask("Which is cheapest?"))
+    result = await ask("Anything cheaper?")
+    if result[-1]["outcome"] == "results":
+        assert all(d["price"] < previous[0]["price"] for d in state["agent"]["offers"])
+    else:
+        assert "couldn't find anything cheaper" in reply(result)
+    assert (await ask("under 400"))[-1]["outcome"] == "results"
+    assert all("dosa" in d["name"].lower() and d["price"] < 400 for d in state["agent"]["offers"])
+    assert not state.get("lines")
+
+
+async def test_included_groq_and_personal_override(account, monkeypatch):
+    state, _ = account()
+    monkeypatch.setenv("AI_DEFAULT_PROVIDER", "groq")
+    monkeypatch.setenv("AI_DEFAULT_MODEL", "unlisted")
+    monkeypatch.delenv("AI_DEFAULT_KEY", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    assert settings.resolve_route(state).provider == "builtin"
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_fake")
+    route = settings.resolve_route(state)
+    assert (route.provider, route.model, route.key) == ("groq", "openai/gpt-oss-20b", "gsk_fake")
+    assert route.key not in json.dumps(settings.safe_settings(state))
+
+    async def success(self, meter):
+        assert self.route.key == "personal-test-key"
+
+    monkeypatch.setattr(settings.Exchange, "check_model", success)
+    await settings.save_key("openai", settings.Connection(key="personal-test-key", revision=0), "user")
+    await settings.test_model("openai", settings.ModelTest(model="test", revision=1), "user")
+    await settings.apply_settings(
+        settings.Preference(mode="personal", provider="openai", model="test", revision=2), "user"
+    )
+    assert settings.resolve_route(state).key == "personal-test-key"
+    await settings.apply_settings(settings.Preference(mode="hosted", revision=3), "user")
+    assert settings.resolve_route(state).key == "gsk_fake"
+
+
+async def test_setup_groq_preserves_other_env_settings(tmp_path):
+    from runpy import run_path
+
+    from dotenv import dotenv_values
+
+    configure = run_path(str(db.BASE / "scripts" / "setup_groq.py"))["configure"]
+    path = tmp_path / ".env"
+    path.write_text("OTHER=ok\nAI_PERSONAL_PROVIDERS=gemini,groq\n")
+    configure(path, "gsk_fake")
+    configure(path, "gsk_fake2")
+    with pytest.raises(ValueError):
+        configure(path, "")
+    values = dotenv_values(path)
+    assert values["OTHER"] == "ok"
+    assert values["GROQ_API_KEY"] == "gsk_fake2"
+    assert values["AI_PERSONAL_PROVIDERS"] == "gemini,groq"
+    assert path.read_text().count("GROQ_API_KEY=") == 1

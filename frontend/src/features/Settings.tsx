@@ -579,7 +579,10 @@ export function Preferences() {
               content: (
                 <>
                   <strong>Included with Genie</strong>
-                  <small>{ai.hosted.model} · Hosted</small>
+                  <small>
+                    {ai.hosted.provider === 'groq' ? 'Groq · ' : ''}
+                    {ai.hosted.model} · Hosted
+                  </small>
                 </>
               ),
             },

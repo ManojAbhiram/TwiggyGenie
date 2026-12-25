@@ -16,6 +16,8 @@ class Vendor:
     models: tuple[str, ...]
 
 
+GROQ_MODEL = "openai/gpt-oss-20b"
+
 VENDORS = {
     "gemini": Vendor(
         "Google Gemini",
@@ -35,7 +37,7 @@ VENDORS = {
     "groq": Vendor(
         "Groq",
         "https://api.groq.com/openai/v1/chat/completions",
-        ("llama-3.3-70b-versatile", "openai/gpt-oss-20b"),
+        (GROQ_MODEL,),
     ),
     "openrouter": Vendor(
         "OpenRouter",
@@ -102,6 +104,8 @@ def check_http(status: int) -> None:
 
 def _usage(vendor: str, chunk: dict) -> int:
     usage = chunk.get("usage") or chunk.get("message", {}).get("usage") or {}
+    if vendor == "groq":
+        usage = usage or (chunk.get("x_groq") or {}).get("usage") or {}
     if vendor == "anthropic":
         return int(usage.get("input_tokens", 0)) + int(usage.get("output_tokens", 0))
     return int(usage.get("total_tokens", 0))
@@ -153,8 +157,10 @@ class Exchange:
                 tool_choice={"type": "none"} if stream else {"type": "tool", "name": TOOL["name"]},
             )
         else:
-            key = "max_completion_tokens" if self.route.provider == "openai" else "max_tokens"
+            key = "max_completion_tokens" if self.route.provider in {"openai", "groq"} else "max_tokens"
             result[key] = 512
+            if self.route.provider == "groq" and self.route.model == GROQ_MODEL:
+                result.update(reasoning_effort="low", include_reasoning=False)
             if not stream:
                 result.update(
                     tools=[{"type": "function", "function": TOOL}],

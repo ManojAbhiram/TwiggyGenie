@@ -21,6 +21,7 @@ services:
       DATABASE_URL: postgresql+psycopg://twiggy:${POSTGRES_PASSWORD}@db:5432/twiggy
       AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:?Set a Fernet key outside the database}
       AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-builtin}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       AI_DEFAULT_KEY: ${AI_DEFAULT_KEY:-}
       AI_DEFAULT_MODEL: ${AI_DEFAULT_MODEL:-}
       AI_TOKEN_BUDGET: ${AI_TOKEN_BUDGET:-0}

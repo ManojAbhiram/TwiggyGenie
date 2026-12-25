@@ -144,7 +144,12 @@ export function Assistant() {
         <span>{dietNames[profile.diet]}</span>
       )}
       <Button onClick={() => open('ai')}>
-        {ai?.mode === 'personal' ? ai.provider : 'Included'} · {ai?.model || 'Genie'} <ChevronDown />
+        {ai?.mode === 'personal'
+          ? ai.provider
+          : ai?.hosted.provider === 'groq'
+            ? 'Groq (included)'
+            : 'Included'}{' '}
+        · {ai?.model || 'Genie'} <ChevronDown />
       </Button>
     </div>
   )

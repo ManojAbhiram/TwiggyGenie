@@ -1,6 +1,84 @@
 """Resolve short replies using only revision-bound, structured conversation state."""
 
+import re
+
 from .intent import Intent
+
+
+def conversation(text: str, context: dict, hinglish: bool) -> str | None:
+    """Answer social turns and questions about the last displayed options locally."""
+    if re.fullmatch(
+        r"(?:hi+|hey+|hello+|namaste|good (?:morning|afternoon|evening))(?: (?:there|genie|twiggy))?",
+        text,
+    ):
+        if context.get("options"):
+            return (
+                "Wahi options dekhein ya kuch naya?"
+                if hinglish
+                else "Hi again! Want to compare those dishes or try something new?"
+            )
+        return (
+            "Namaste! Aaj kya khane ka mann hai?"
+            if hinglish or text == "namaste"
+            else "Hi! What are you in the mood for today?"
+        )
+    if re.fullmatch(
+        r"(?:thanks|thank you|thank you so much|thanks a lot|shukriya|dhanyavaad)(?: genie)?", text
+    ):
+        return "Kabhi bhi!" if hinglish else "You're welcome!"
+    if text in {"how are you", "how are you doing", "how's it going"}:
+        return (
+            "Main badhiya hoon! Aap kaise hain?"
+            if hinglish
+            else "I'm doing well, thanks! How's your day going?"
+        )
+    if text in {"help", "what can you do", "who are you", "how does this work"}:
+        return (
+            "Main Genie hoon. Menu dekhna hai, dishes compare karni hain ya order track karna hai?"
+            if hinglish
+            else "I'm Genie. I can find food within your budget, compare dishes, or track an order. What would you like to do?"
+        )
+    offers = context.get("offers")
+    if not offers:
+        return None
+    if text in {
+        "compare",
+        "compare them",
+        "compare these",
+        "what's the difference",
+        "compare the first two",
+    }:
+        selected = offers[:2]
+    elif re.fullmatch(
+        r"which (?:one )?(?:is |arrives )?(?:the )?(?:cheapest|cheaper|fastest|quickest|mildest|least spicy|spiciest|best rated|highest rated)",
+        text,
+    ):
+        key = (
+            "price"
+            if "cheap" in text
+            else "eta_minutes"
+            if "fast" in text or "quick" in text
+            else "rating"
+            if "rated" in text
+            else "spice_level"
+        )
+        pick = max if "rated" in text or "spiciest" in text else min
+        selected = [pick(offers, key=lambda d: d[key])]
+    elif text in {
+        "how much is it",
+        "how spicy is it",
+        "how long will it take",
+        "why that one",
+        "tell me more",
+    }:
+        selected = offers[:1]
+    else:
+        return None
+    return " ".join(
+        f"{d['name']} {('ka price' if hinglish else 'costs')} ₹{d['price']} "
+        f"({d['eta_minutes']} min, spice {d['spice_level']}/5, {d['rating']} stars)."
+        for d in selected
+    )
 
 
 def pending_edit(i: Intent, revision: int) -> dict:

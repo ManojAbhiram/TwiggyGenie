@@ -16,7 +16,7 @@ from app.db import locked, reserve_tokens, secret_key, snapshot
 from app.errors import Problem
 from app.services.commerce import invalidate
 
-from .providers import VENDORS, Exchange, Route, list_models
+from .providers import GROQ_MODEL, VENDORS, Exchange, Route, list_models
 
 router = APIRouter(prefix="/api/me/ai", tags=["Assistant"])
 User = Annotated[str, Depends(current_user)]
@@ -47,6 +47,10 @@ class Preference(Revision):
 
 def _hosted() -> tuple[str, str]:
     vendor = os.getenv("AI_DEFAULT_PROVIDER", "builtin").strip().lower() or "builtin"
+    if vendor == "groq":
+        if os.getenv("GROQ_API_KEY", "").strip() or os.getenv("AI_DEFAULT_KEY", "").strip():
+            return vendor, GROQ_MODEL
+        return "builtin", "Genie Local"
     if vendor == "builtin":
         return "builtin", "Genie Local"
     return vendor, os.getenv("AI_DEFAULT_MODEL", "")
@@ -139,7 +143,9 @@ def resolve_route(state, evaluation: bool = False) -> Route:
     cfg = _config(state)
     if evaluation or cfg["mode"] == "hosted":
         provider, model = _hosted()
-        key = os.getenv("AI_DEFAULT_KEY", "")
+        key = os.getenv("AI_DEFAULT_KEY", "").strip()
+        if provider == "groq":
+            key = os.getenv("GROQ_API_KEY", "").strip() or key
         if provider != "builtin" and (not key or not model or provider not in VENDORS):
             raise Problem(
                 "HOSTED_UNAVAILABLE",
